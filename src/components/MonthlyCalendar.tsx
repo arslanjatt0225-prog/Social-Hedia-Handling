@@ -1,0 +1,217 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useMemo } from 'react';
+import { ContentPost, PostStatus } from '../types/planner';
+import {
+  formatMonthLabel,
+  getCalendarDays,
+  shiftMonthKey,
+  TODAY_ISO,
+} from '../utils/dateUtils';
+import { STATUS_STYLES } from '../utils/statusStyles';
+
+interface MonthlyCalendarProps {
+  monthKey: string;
+  selectedDate: string;
+  posts: ContentPost[];
+  topicNameById: (id: string) => string;
+  onChangeMonth: (nextMonthKey: string) => void;
+  onSelectDate: (dateKey: string) => void;
+}
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+export function MonthlyCalendar({
+  monthKey,
+  selectedDate,
+  posts,
+  topicNameById,
+  onChangeMonth,
+  onSelectDate,
+}: MonthlyCalendarProps) {
+  const days = useMemo(() => getCalendarDays(monthKey), [monthKey]);
+
+  const postsByDate = useMemo(() => {
+    const map = new Map<string, ContentPost[]>();
+    posts.forEach((post) => {
+      const list = map.get(post.plannedDate) ?? [];
+      list.push(post);
+      map.set(post.plannedDate, list);
+    });
+    return map;
+  }, [posts]);
+
+  const handleJumpToday = () => {
+    onChangeMonth(TODAY_ISO.slice(0, 7));
+    onSelectDate(TODAY_ISO);
+  };
+
+  return (
+    <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      {/* Calendar Header */}
+      <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
+        <h3 className="font-display text-base font-semibold text-slate-900 truncate">
+          {formatMonthLabel(monthKey)}
+        </h3>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleJumpToday}
+            className="px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-md transition-colors min-h-[34px] whitespace-nowrap"
+          >
+            Today
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeMonth(shiftMonthKey(monthKey, -1))}
+            aria-label="Previous month"
+            className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeMonth(shiftMonthKey(monthKey, 1))}
+            aria-label="Next month"
+            className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Weekday Column Titles */}
+      <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50/80">
+        {WEEKDAYS.map((day) => (
+          <div
+            key={day}
+            className="py-2 text-center text-[11px] font-semibold text-slate-500 tracking-wide"
+          >
+            {day}
+          </div>
+        ))}
+      </div>
+
+      {/* Calendar Grid */}
+      <div className="grid grid-cols-7 divide-x divide-y divide-slate-100">
+        {days.map((cell) => {
+          const dayPosts = postsByDate.get(cell.dateKey) ?? [];
+          const isSelected = cell.dateKey === selectedDate;
+          const isToday = cell.dateKey === TODAY_ISO;
+
+          const doneCount = dayPosts.filter((p) => p.status === PostStatus.PostDone).length;
+          const plannedCount = dayPosts.filter((p) => p.status === PostStatus.Planned).length;
+          const notProperCount = dayPosts.filter((p) => p.status === PostStatus.NotProper).length;
+
+          return (
+            <button
+              key={cell.dateKey}
+              type="button"
+              onClick={() => {
+                if (!cell.inCurrentMonth) {
+                  onChangeMonth(cell.dateKey.slice(0, 7));
+                }
+                onSelectDate(cell.dateKey);
+              }}
+              aria-label={`${cell.dateKey}, ${dayPosts.length} planned posts`}
+              aria-pressed={isSelected}
+              className={`group relative min-h-[58px] sm:min-h-[84px] p-1.5 sm:p-2 text-left flex flex-col justify-between transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-800 ${
+                isSelected
+                  ? 'bg-emerald-50/70 ring-2 ring-inset ring-emerald-800'
+                  : cell.inCurrentMonth
+                  ? 'bg-white hover:bg-slate-50'
+                  : 'bg-slate-50/50 text-slate-400 hover:bg-slate-100/70'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-1 w-full">
+                <span
+                  className={`inline-flex items-center justify-center w-6 h-6 rounded-md text-xs font-mono tabular-nums ${
+                    isToday
+                      ? 'bg-emerald-900 text-white font-semibold'
+                      : isSelected
+                      ? 'text-emerald-950 font-bold'
+                      : cell.inCurrentMonth
+                      ? 'text-slate-800 font-medium'
+                      : 'text-slate-400'
+                  }`}
+                >
+                  {cell.dayNumber}
+                </span>
+
+                {dayPosts.length > 0 && (
+                  <span className="text-[10px] font-mono tabular-nums font-semibold text-slate-500">
+                    {dayPosts.length}
+                  </span>
+                )}
+              </div>
+
+              {/* Mobile compact status dots */}
+              {dayPosts.length > 0 && (
+                <div className="flex sm:hidden items-center gap-1 mt-1">
+                  {doneCount > 0 && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-700" aria-hidden="true" />
+                  )}
+                  {plannedCount > 0 && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-sky-600" aria-hidden="true" />
+                  )}
+                  {notProperCount > 0 && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-rose-600" aria-hidden="true" />
+                  )}
+                </div>
+              )}
+
+              {/* Desktop mini post previews (up to 2 items + overflow count) */}
+              {dayPosts.length > 0 && (
+                <div className="hidden sm:flex flex-col gap-1 mt-1.5 w-full overflow-hidden">
+                  {dayPosts.slice(0, 2).map((post) => {
+                    const style = STATUS_STYLES[post.status];
+                    return (
+                      <div
+                        key={post.id}
+                        className={`flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] leading-tight truncate border ${style.surfaceClass} ${style.borderClass} ${style.textClass}`}
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${style.dotColorClass}`}
+                          aria-hidden="true"
+                        />
+                        <span className="truncate font-medium">
+                          {topicNameById(post.topicId)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                  {dayPosts.length > 2 && (
+                    <span className="text-[10px] font-mono text-slate-500 pl-1">
+                      +{dayPosts.length - 2} more
+                    </span>
+                  )}
+                </div>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Calendar Legend */}
+      <div className="px-4 sm:px-5 py-2.5 bg-slate-50/70 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-emerald-700" aria-hidden="true" />
+            <span>Post Done</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-sky-600" aria-hidden="true" />
+            <span>Planned</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-rose-600" aria-hidden="true" />
+            <span>Not Proper</span>
+          </span>
+        </div>
+        <span className="text-[11px] text-slate-500">
+          Select any date to view or add posts for that day
+        </span>
+      </div>
+    </div>
+  );
+}

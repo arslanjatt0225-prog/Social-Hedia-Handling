@@ -1,0 +1,6 @@
+{
+  "name": "Al Miftah Academy — Social Media Content Planner",
+  "description": "Social media content planning calendar, campus analytics dashboard, and post management workspace for Al Miftah Academy.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
