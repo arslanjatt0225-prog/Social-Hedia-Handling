@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { LogoShape } from '../types/planner';
+import { appendVersionParam } from '../utils/logoIconGenerator';
 
 interface AcademyLogoProps {
   logoUrl?: string;
+  logoVersion?: number;
   logoShape?: LogoShape;
   academyName?: string;
   className?: string;
@@ -10,25 +12,27 @@ interface AcademyLogoProps {
 
 export function AcademyLogo({
   logoUrl,
+  logoVersion,
   logoShape = 'circle',
   academyName = 'Al Miftah Academy',
   className = 'w-9 h-9',
 }: AcademyLogoProps) {
   const [imageError, setImageError] = useState(false);
+  const versionedUrl = appendVersionParam(logoUrl || '', logoVersion);
 
   useEffect(() => {
     setImageError(false);
-  }, [logoUrl]);
+  }, [versionedUrl]);
 
   const shapeClass = logoShape === 'circle' ? 'rounded-full' : 'rounded-xl';
 
-  if (logoUrl && !imageError) {
+  if (versionedUrl && !imageError) {
     return (
       <div
         className={`${className} ${shapeClass} overflow-hidden border border-slate-200 bg-white shadow-xs shrink-0`}
       >
         <img
-          src={logoUrl}
+          src={versionedUrl}
           alt={`${academyName} logo`}
           referrerPolicy="no-referrer"
           onError={() => setImageError(true)}

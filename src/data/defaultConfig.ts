@@ -38,6 +38,13 @@ export function createDefaultSettings(workspaceId: string = WORKSPACE_ID): Works
     tagline: 'Social Media Content Planner',
     logoUrl: '',
     logoStoragePath: '',
+    logo192Url: '',
+    logo512Url: '',
+    logoMaskable512Url: '',
+    logo192StoragePath: '',
+    logo512StoragePath: '',
+    logoMaskable512StoragePath: '',
+    logoVersion: 1,
     logoShape: 'circle',
     themePalette: 'emerald',
     surfaceStyle: 'vibrant',
@@ -56,6 +63,10 @@ export function getInitialPublicBranding(): PublicBrandingCache {
         academyName: parsed.academyName || 'Al Miftah Academy',
         tagline: parsed.tagline || 'Social Media Content Planner',
         logoUrl: parsed.logoUrl || '',
+        logo192Url: parsed.logo192Url || '',
+        logo512Url: parsed.logo512Url || '',
+        logoMaskable512Url: parsed.logoMaskable512Url || '',
+        logoVersion: Number(parsed.logoVersion) || 1,
         logoShape: parsed.logoShape === 'square' ? 'square' : 'circle',
         themePalette: parsed.themePalette || 'emerald',
       };
@@ -67,17 +78,36 @@ export function getInitialPublicBranding(): PublicBrandingCache {
     academyName: 'Al Miftah Academy',
     tagline: 'Social Media Content Planner',
     logoUrl: '',
+    logo192Url: '',
+    logo512Url: '',
+    logoMaskable512Url: '',
+    logoVersion: 1,
     logoShape: 'circle',
     themePalette: 'emerald',
   };
 }
 
-export function savePublicBrandingCache(settings: WorkspaceSettings): void {
+export function savePublicBrandingCache(settings: Pick<
+  WorkspaceSettings,
+  | 'academyName'
+  | 'tagline'
+  | 'logoUrl'
+  | 'logo192Url'
+  | 'logo512Url'
+  | 'logoMaskable512Url'
+  | 'logoVersion'
+  | 'logoShape'
+  | 'themePalette'
+>): void {
   try {
     const cache: PublicBrandingCache = {
       academyName: settings.academyName,
       tagline: settings.tagline,
       logoUrl: settings.logoUrl,
+      logo192Url: settings.logo192Url,
+      logo512Url: settings.logo512Url,
+      logoMaskable512Url: settings.logoMaskable512Url,
+      logoVersion: settings.logoVersion || 1,
       logoShape: settings.logoShape,
       themePalette: settings.themePalette,
     };

@@ -5,11 +5,13 @@ import { AcademyLogo } from './components/AcademyLogo';
 import { ApprovalsView } from './components/ApprovalsView';
 import { ContentPlannerView } from './components/ContentPlannerView';
 import { DashboardView } from './components/DashboardView';
+import { DynamicPWAHead } from './components/DynamicPWAHead';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LoginPage } from './components/LoginPage';
 import { ConfirmDeleteModal } from './components/modals/ConfirmDeleteModal';
 import { PostDetailModal } from './components/modals/PostDetailModal';
 import { PostFormModal } from './components/modals/PostFormModal';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { RemindersView } from './components/RemindersView';
 import { RewardsView } from './components/RewardsView';
 import { SettingsView } from './components/SettingsView';
@@ -70,11 +72,6 @@ function PlannerWorkspace() {
     user && user.emailVerified && account && (isAdmin || account.approvalStatus === 'approved')
   );
 
-  useEffect(() => {
-    const titleName = isAuthorizedMember ? settings.academyName : publicBranding.academyName;
-    document.title = `${titleName} - Social Media Content Planner`;
-  }, [isAuthorizedMember, settings.academyName, publicBranding.academyName]);
-
   // Guard restricted sections if permissions change
   useEffect(() => {
     if (!isAdmin && activeSection === 'approvals') {
@@ -91,26 +88,33 @@ function PlannerWorkspace() {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen bg-[#EEF2F7] flex flex-col items-center justify-center gap-4 p-6">
-        <AcademyLogo
-          logoUrl={publicBranding.logoUrl}
-          logoShape={publicBranding.logoShape}
-          academyName={publicBranding.academyName}
-          className="w-14 h-14"
-        />
-        <div className="flex items-center gap-2 text-sm font-medium text-slate-600">
-          <Loader2 className="w-4 h-4 animate-spin text-emerald-700" aria-hidden="true" />
-          <span>Connecting to {publicBranding.academyName}...</span>
+      <>
+        <DynamicPWAHead />
+        <div className="min-h-screen bg-[#EEF2F7] flex flex-col items-center justify-center gap-4 p-6">
+          <AcademyLogo
+            logoUrl={publicBranding.logoUrl}
+            logoVersion={publicBranding.logoVersion}
+            logoShape={publicBranding.logoShape}
+            academyName={publicBranding.academyName}
+            className="w-14 h-14"
+          />
+          <div className="flex items-center gap-2 text-sm font-medium text-slate-600">
+            <Loader2 className="w-4 h-4 animate-spin text-emerald-700" aria-hidden="true" />
+            <span>Connecting to {publicBranding.academyName}...</span>
+          </div>
         </div>
-      </div>
+        <OfflineIndicator />
+      </>
     );
   }
 
   if (!isAuthorizedMember) {
     return (
       <>
+        <DynamicPWAHead />
         <LoginPage />
         <ToastBanner />
+        <OfflineIndicator />
       </>
     );
   }
@@ -299,7 +303,9 @@ function PlannerWorkspace() {
         onCancel={() => setDeletingPost(null)}
       />
 
+      <DynamicPWAHead />
       <ToastBanner />
+      <OfflineIndicator />
     </div>
   );
 }

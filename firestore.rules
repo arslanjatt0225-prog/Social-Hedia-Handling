@@ -31,9 +31,15 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
-    function isBootstrapAdmin() {
+    function hasVerifiedTokenEmail() {
       return isVerifiedEmail()
-        && request.auth.token.email in ['arslanjatt@gmail.com', 'arslanjatt0225@gmail.com'];
+        && 'email' in request.auth.token
+        && request.auth.token.email is string;
+    }
+
+    function isBootstrapAdmin() {
+      return hasVerifiedTokenEmail()
+        && request.auth.token.email.lower() in ['arslanjatt@gmail.com', 'arslanjatt0225@gmail.com'];
     }
 
     function requesterUserExists() {
@@ -260,6 +266,13 @@ service cloud.firestore {
           'tagline',
           'logoUrl',
           'logoStoragePath',
+          'logo192Url',
+          'logo512Url',
+          'logoMaskable512Url',
+          'logo192StoragePath',
+          'logo512StoragePath',
+          'logoMaskable512StoragePath',
+          'logoVersion',
           'logoShape',
           'themePalette',
           'surfaceStyle',
@@ -275,6 +288,13 @@ service cloud.firestore {
         && data.tagline is string && data.tagline.size() <= 160
         && isValidHttpsOrEmpty(data.logoUrl)
         && data.logoStoragePath is string && data.logoStoragePath.size() <= 300
+        && (!('logo192Url' in data) || isValidHttpsOrEmpty(data.logo192Url))
+        && (!('logo512Url' in data) || isValidHttpsOrEmpty(data.logo512Url))
+        && (!('logoMaskable512Url' in data) || isValidHttpsOrEmpty(data.logoMaskable512Url))
+        && (!('logo192StoragePath' in data) || (data.logo192StoragePath is string && data.logo192StoragePath.size() <= 300))
+        && (!('logo512StoragePath' in data) || (data.logo512StoragePath is string && data.logo512StoragePath.size() <= 300))
+        && (!('logoMaskable512StoragePath' in data) || (data.logoMaskable512StoragePath is string && data.logoMaskable512StoragePath.size() <= 300))
+        && (!('logoVersion' in data) || (data.logoVersion is int && data.logoVersion >= 1))
         && data.logoShape is string && data.logoShape in ['circle', 'square']
         && isValidPalette(data.themePalette)
         && data.surfaceStyle is string && data.surfaceStyle in ['vibrant', 'classic']
@@ -282,6 +302,47 @@ service cloud.firestore {
         && isValidReminderSettings(data.reminderSettings)
         && data.seededDefaults is bool
         && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicBranding(data, workspaceId) {
+      return data.keys().hasAll([
+          'workspaceId',
+          'academyName',
+          'tagline',
+          'logoUrl',
+          'logo192Url',
+          'logo512Url',
+          'logoMaskable512Url',
+          'logoVersion',
+          'logoShape',
+          'themePalette',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'workspaceId',
+          'academyName',
+          'tagline',
+          'logoUrl',
+          'logo192Url',
+          'logo512Url',
+          'logoMaskable512Url',
+          'logoVersion',
+          'logoShape',
+          'themePalette',
+          'updatedAt'
+        ])
+        && isValidWorkspaceId(data.workspaceId)
+        && data.workspaceId == workspaceId
+        && data.academyName is string && data.academyName.size() >= 1 && data.academyName.size() <= 100
+        && data.tagline is string && data.tagline.size() <= 160
+        && isValidHttpsOrEmpty(data.logoUrl)
+        && isValidHttpsOrEmpty(data.logo192Url)
+        && isValidHttpsOrEmpty(data.logo512Url)
+        && isValidHttpsOrEmpty(data.logoMaskable512Url)
+        && data.logoVersion is int && data.logoVersion >= 1
+        && data.logoShape is string && data.logoShape in ['circle', 'square']
+        && isValidPalette(data.themePalette)
         && data.updatedAt is timestamp;
     }
 
@@ -528,6 +589,17 @@ service cloud.firestore {
       allow delete: if isValidId(userId) && isAdmin() && request.auth.uid != userId;
     }
 
+    // Public Academy Branding (No PII — used for Login screen, favicon, and PWA manifest)
+    match /publicBranding/{workspaceId} {
+      allow get: if isValidWorkspaceId(workspaceId);
+      allow list: if false;
+      allow create, update: if isValidWorkspaceId(workspaceId)
+        && canManageSettings()
+        && isValidPublicBranding(incoming(), workspaceId)
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
     // Shared Workspace Collections
     match /workspaces/{workspaceId} {
       allow read, write: if false;
@@ -548,19 +620,27 @@ service cloud.firestore {
           && canManageSettings()
           && isValidWorkspaceSettings(incoming(), workspaceId)
           && incoming().workspaceId == existing().workspaceId
-          && incoming().createdAt == existing().createdAt
+          && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'academyName',
             'tagline',
             'logoUrl',
             'logoStoragePath',
+            'logo192Url',
+            'logo512Url',
+            'logoMaskable512Url',
+            'logo192StoragePath',
+            'logo512StoragePath',
+            'logoMaskable512StoragePath',
+            'logoVersion',
             'logoShape',
             'themePalette',
             'surfaceStyle',
             'rewardConfig',
             'reminderSettings',
             'seededDefaults',
+            'createdAt',
             'updatedAt'
           ]);
         allow delete: if false;
@@ -623,8 +703,8 @@ service cloud.firestore {
           && canEditContent()
           && isValidContentPost(incoming(), workspaceId)
           && incoming().workspaceId == existing().workspaceId
-          && incoming().createdBy == existing().createdBy
-          && incoming().createdAt == existing().createdAt
+          && (!('createdBy' in existing()) || incoming().createdBy == existing().createdBy)
+          && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
           && incoming().updatedAt == request.time
           && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/campuses/$(incoming().campusId))
           && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/topics/$(incoming().topicId))
@@ -655,6 +735,12 @@ service cloud.firestore {
             'pointsAwarded',
             'onTimeBonusAwarded',
             'completedAtIso',
+            'status',
+            'attachmentUrl',
+            'attachmentStoragePath',
+            'attachmentName',
+            'createdBy',
+            'createdAt',
             'updatedAt'
           ]);
         allow delete: if isValidWorkspaceId(workspaceId) && isValidId(postId) && canDeleteContent();

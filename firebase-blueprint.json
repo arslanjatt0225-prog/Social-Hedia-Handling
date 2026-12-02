@@ -43,6 +43,13 @@
         "tagline": { "type": "string", "maxLength": 160 },
         "logoUrl": { "type": "string", "maxLength": 2000 },
         "logoStoragePath": { "type": "string", "maxLength": 300 },
+        "logo192Url": { "type": "string", "maxLength": 2000 },
+        "logo512Url": { "type": "string", "maxLength": 2000 },
+        "logoMaskable512Url": { "type": "string", "maxLength": 2000 },
+        "logo192StoragePath": { "type": "string", "maxLength": 300 },
+        "logo512StoragePath": { "type": "string", "maxLength": 300 },
+        "logoMaskable512StoragePath": { "type": "string", "maxLength": 300 },
+        "logoVersion": { "type": "number" },
         "logoShape": { "type": "string", "enum": ["circle", "square"] },
         "themePalette": { "type": "string", "enum": ["emerald", "sapphire", "violet", "amber", "rose"] },
         "surfaceStyle": { "type": "string", "enum": ["vibrant", "classic"] },
@@ -219,12 +226,47 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "PublicBranding": {
+      "title": "PublicBranding",
+      "description": "Public non-sensitive academy branding and PWA icon URLs for the login screen, favicon, and web app manifest.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "academyName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "tagline": { "type": "string", "maxLength": 160 },
+        "logoUrl": { "type": "string", "maxLength": 2000 },
+        "logo192Url": { "type": "string", "maxLength": 2000 },
+        "logo512Url": { "type": "string", "maxLength": 2000 },
+        "logoMaskable512Url": { "type": "string", "maxLength": 2000 },
+        "logoVersion": { "type": "number" },
+        "logoShape": { "type": "string", "enum": ["circle", "square"] },
+        "themePalette": { "type": "string", "enum": ["emerald", "sapphire", "violet", "amber", "rose"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "workspaceId",
+        "academyName",
+        "tagline",
+        "logoUrl",
+        "logo192Url",
+        "logo512Url",
+        "logoMaskable512Url",
+        "logoVersion",
+        "logoShape",
+        "themePalette",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserAccount" },
       "description": "User accounts, admin approval status, and granular workspace permissions."
+    },
+    "/publicBranding/{workspaceId}": {
+      "schema": { "$ref": "#/entities/PublicBranding" },
+      "description": "Public academy branding and versioned PWA icon URLs."
     },
     "/workspaces/{workspaceId}/settings/{settingId}": {
       "schema": { "$ref": "#/entities/WorkspaceSettings" },

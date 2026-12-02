@@ -12,8 +12,10 @@ import {
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
+  getDocs,
   onSnapshot,
   query,
   serverTimestamp,
@@ -59,6 +61,7 @@ import {
   Campus,
   ContentPost,
   CreativeMediaType,
+  LogoShape,
   PostType,
   PublicBrandingCache,
   ReminderLog,
@@ -71,6 +74,7 @@ import {
 } from '../types/planner';
 import { isBootstrapAdminEmail, WORKSPACE_ID } from '../utils/authConfig';
 import { getTodayISO } from '../utils/dateUtils';
+import { generatePwaIconsFromFile } from '../utils/logoIconGenerator';
 import { evaluateDueReminders } from '../utils/reminderEngine';
 import {
   calculatePostCompletionPoints,
@@ -185,7 +189,20 @@ interface PlannerContextValue {
   saveWorkspaceSettings: (
     updates: Partial<Omit<WorkspaceSettings, 'workspaceId' | 'seededDefaults'>>
   ) => Promise<void>;
-  uploadAcademyLogo: (file: File) => Promise<{ logoUrl: string; logoStoragePath: string }>;
+  uploadAcademyLogo: (
+    file: File,
+    logoShape?: LogoShape
+  ) => Promise<{
+    logoUrl: string;
+    logoStoragePath: string;
+    logo192Url: string;
+    logo512Url: string;
+    logoMaskable512Url: string;
+    logo192StoragePath: string;
+    logo512StoragePath: string;
+    logoMaskable512StoragePath: string;
+    logoVersion: number;
+  }>;
   removeAcademyLogo: () => Promise<void>;
   seedStarterPosts: () => Promise<void>;
   // Reminders
@@ -253,6 +270,18 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
   const toastTimerRef = useRef<number | null>(null);
   const pendingMetaRef = useRef<{ displayName?: string; requestMessage?: string }>({});
   const processingSlotKeysRef = useRef<Set<string>>(new Set());
+  const legacyPostMetaRef = useRef<
+    Map<string, { missingCreatedAt: boolean; missingCreatedBy: boolean }>
+  >(new Map());
+
+  const normalizeTimeHHMM = (raw: unknown, fallback = '10:00'): string => {
+    const val = String(raw || '').trim();
+    const match = /^(\d{1,2}):(\d{2})$/.exec(val);
+    if (!match) return fallback;
+    const h = Math.min(23, Math.max(0, Number(match[1])));
+    const m = Math.min(59, Math.max(0, Number(match[2])));
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  };
 
   const showToast = useCallback((next: Omit<ToastNotification, 'id'>) => {
     if (toastTimerRef.current) {
@@ -374,6 +403,35 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     }
 
     const data = snap.data();
+    if (bootstrapAdmin && (data.role !== 'admin' || data.approvalStatus !== 'approved')) {
+      const nowIso = new Date().toISOString();
+      const adminPerms = {
+        canCreateEditPosts: true,
+        canDeletePosts: true,
+        canManageSettings: true,
+      };
+      await updateDoc(userRef, {
+        role: 'admin',
+        approvalStatus: 'approved',
+        permissions: adminPerms,
+        reviewedBy: 'system-bootstrap',
+        reviewedAtIso: nowIso,
+        updatedAt: serverTimestamp(),
+      });
+      return {
+        uid: String(data.uid || uid),
+        displayName: String(data.displayName || firebaseUser.displayName || 'Academy Admin'),
+        email: String(data.email || firebaseUser.email || ''),
+        role: 'admin',
+        approvalStatus: 'approved',
+        requestMessage: String(data.requestMessage || ''),
+        permissions: adminPerms,
+        reviewedBy: 'system-bootstrap',
+        reviewedAtIso: nowIso,
+        createdAtIso: String(data.createdAtIso || nowIso),
+      };
+    }
+
     return {
       uid: String(data.uid || uid),
       displayName: String(data.displayName || firebaseUser.displayName || 'Team Member'),
@@ -390,6 +448,35 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       reviewedAtIso: String(data.reviewedAtIso || ''),
       createdAtIso: String(data.createdAtIso || ''),
     };
+  }, []);
+
+  // Public branding real-time listener (works on Login screen & before login)
+  useEffect(() => {
+    const publicRef = doc(db, 'publicBranding', WORKSPACE_ID);
+    const unsubPublic = onSnapshot(
+      publicRef,
+      (snap) => {
+        if (!snap.exists()) return;
+        const raw = snap.data();
+        const nextBranding: PublicBrandingCache = {
+          academyName: String(raw.academyName || 'Al Miftah Academy'),
+          tagline: String(raw.tagline || 'Social Media Content Planner'),
+          logoUrl: String(raw.logoUrl || ''),
+          logo192Url: String(raw.logo192Url || raw.logoUrl || ''),
+          logo512Url: String(raw.logo512Url || raw.logoUrl || ''),
+          logoMaskable512Url: String(raw.logoMaskable512Url || raw.logo512Url || raw.logoUrl || ''),
+          logoVersion: Math.max(1, Math.round(Number(raw.logoVersion) || 1)),
+          logoShape: raw.logoShape === 'square' ? 'square' : 'circle',
+          themePalette: raw.themePalette || 'emerald',
+        };
+        setPublicBranding(nextBranding);
+        savePublicBrandingCache(nextBranding);
+      },
+      (err) => {
+        console.warn('Public branding listener skipped:', err?.message || err);
+      }
+    );
+    return () => unsubPublic();
   }, []);
 
   // Auth listener + real-time user account listener
@@ -430,6 +517,10 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       setAuthError(null);
 
       try {
+        const tokenResult = await firebaseUser.getIdTokenResult();
+        if (!tokenResult.claims.email_verified) {
+          await firebaseUser.getIdToken(true);
+        }
         const ensured = await ensureUserAccountDoc(firebaseUser);
         setAccount(ensured);
         setAuthReady(true);
@@ -481,46 +572,145 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
   }, [ensureUserAccountDoc]);
 
   const ensureWorkspaceSeeded = useCallback(async (userAccount: UserAccount) => {
-    const settingsRef = doc(db, 'workspaces', WORKSPACE_ID, 'settings', 'workspace');
-    const settingsSnap = await getDoc(settingsRef);
     const userCanManage =
       isBootstrapAdminEmail(userAccount.email) ||
       userAccount.role === 'admin' ||
       userAccount.permissions.canManageSettings;
+    if (!userCanManage) return;
 
-    if (!settingsSnap.exists() && userCanManage) {
-      const defaults = createDefaultSettings(WORKSPACE_ID);
+    const settingsRef = doc(db, 'workspaces', WORKSPACE_ID, 'settings', 'workspace');
+    const publicRef = doc(db, 'publicBranding', WORKSPACE_ID);
+    const [settingsSnap, publicSnap] = await Promise.all([
+      getDoc(settingsRef),
+      getDoc(publicRef),
+    ]);
+    const defaults = createDefaultSettings(WORKSPACE_ID);
+
+    let brandingSource = {
+      academyName: defaults.academyName,
+      tagline: defaults.tagline,
+      logoUrl: defaults.logoUrl,
+      logo192Url: defaults.logo192Url,
+      logo512Url: defaults.logo512Url,
+      logoMaskable512Url: defaults.logoMaskable512Url,
+      logoVersion: defaults.logoVersion,
+      logoShape: defaults.logoShape,
+      themePalette: defaults.themePalette,
+    };
+
+    if (!settingsSnap.exists()) {
       await setDoc(settingsRef, {
         ...defaults,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+    } else {
+      const existingData = settingsSnap.data();
+      brandingSource = {
+        academyName: String(existingData.academyName || defaults.academyName),
+        tagline: String(existingData.tagline || defaults.tagline),
+        logoUrl: String(existingData.logoUrl || ''),
+        logo192Url: String(existingData.logo192Url || existingData.logoUrl || ''),
+        logo512Url: String(existingData.logo512Url || existingData.logoUrl || ''),
+        logoMaskable512Url: String(
+          existingData.logoMaskable512Url || existingData.logo512Url || existingData.logoUrl || ''
+        ),
+        logoVersion: Math.max(1, Math.round(Number(existingData.logoVersion) || 1)),
+        logoShape: existingData.logoShape === 'square' ? 'square' : 'circle',
+        themePalette: existingData.themePalette || defaults.themePalette,
+      };
+      if (!existingData.reminderSettings || !existingData.createdAt || !existingData.logoVersion) {
+        await updateDoc(settingsRef, {
+          academyName: brandingSource.academyName,
+          tagline: brandingSource.tagline,
+          logoUrl: brandingSource.logoUrl,
+          logoStoragePath: String(existingData.logoStoragePath || ''),
+          logo192Url: brandingSource.logo192Url,
+          logo512Url: brandingSource.logo512Url,
+          logoMaskable512Url: brandingSource.logoMaskable512Url,
+          logo192StoragePath: String(existingData.logo192StoragePath || ''),
+          logo512StoragePath: String(existingData.logo512StoragePath || ''),
+          logoMaskable512StoragePath: String(existingData.logoMaskable512StoragePath || ''),
+          logoVersion: brandingSource.logoVersion,
+          logoShape: brandingSource.logoShape,
+          themePalette: brandingSource.themePalette,
+          surfaceStyle: existingData.surfaceStyle === 'classic' ? 'classic' : 'vibrant',
+          rewardConfig: {
+            ...defaults.rewardConfig,
+            ...(existingData.rewardConfig || {}),
+          },
+          reminderSettings: {
+            ...defaults.reminderSettings,
+            ...(existingData.reminderSettings || {}),
+          },
+          seededDefaults: true,
+          ...(!existingData.createdAt ? { createdAt: serverTimestamp() } : {}),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    }
 
+    if (!publicSnap.exists()) {
+      await setDoc(publicRef, {
+        workspaceId: WORKSPACE_ID,
+        ...brandingSource,
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    const [existingCampusesSnap, existingTopicsSnap] = await Promise.all([
+      getDocs(
+        query(
+          collection(db, 'workspaces', WORKSPACE_ID, 'campuses'),
+          where('workspaceId', '==', WORKSPACE_ID)
+        )
+      ),
+      getDocs(
+        query(
+          collection(db, 'workspaces', WORKSPACE_ID, 'topics'),
+          where('workspaceId', '==', WORKSPACE_ID)
+        )
+      ),
+    ]);
+
+    if (existingCampusesSnap.empty || existingTopicsSnap.empty) {
       const batch = writeBatch(db);
-      STARTER_CAMPUSES.forEach((c) => {
-        const refDoc = doc(db, 'workspaces', WORKSPACE_ID, 'campuses', c.id);
-        batch.set(refDoc, {
-          workspaceId: WORKSPACE_ID,
-          name: c.name,
-          code: c.code,
-          location: c.location,
-          color: c.color,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
+      let writes = 0;
+
+      if (existingCampusesSnap.empty) {
+        STARTER_CAMPUSES.forEach((c) => {
+          const refDoc = doc(db, 'workspaces', WORKSPACE_ID, 'campuses', c.id);
+          batch.set(refDoc, {
+            workspaceId: WORKSPACE_ID,
+            name: c.name,
+            code: c.code,
+            location: c.location,
+            color: c.color,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          writes++;
         });
-      });
-      STARTER_TOPICS.forEach((t) => {
-        const refDoc = doc(db, 'workspaces', WORKSPACE_ID, 'topics', t.id);
-        batch.set(refDoc, {
-          workspaceId: WORKSPACE_ID,
-          name: t.name,
-          category: t.category,
-          color: t.color,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
+      }
+
+      if (existingTopicsSnap.empty) {
+        STARTER_TOPICS.forEach((t) => {
+          const refDoc = doc(db, 'workspaces', WORKSPACE_ID, 'topics', t.id);
+          batch.set(refDoc, {
+            workspaceId: WORKSPACE_ID,
+            name: t.name,
+            category: t.category,
+            color: t.color,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          writes++;
         });
-      });
-      await batch.commit();
+      }
+
+      if (writes > 0) {
+        await batch.commit();
+      }
     }
   }, []);
 
@@ -632,6 +822,15 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
                 tagline: String(raw.tagline || 'Social Media Content Planner'),
                 logoUrl: String(raw.logoUrl || ''),
                 logoStoragePath: String(raw.logoStoragePath || ''),
+                logo192Url: String(raw.logo192Url || raw.logoUrl || ''),
+                logo512Url: String(raw.logo512Url || raw.logoUrl || ''),
+                logoMaskable512Url: String(
+                  raw.logoMaskable512Url || raw.logo512Url || raw.logoUrl || ''
+                ),
+                logo192StoragePath: String(raw.logo192StoragePath || ''),
+                logo512StoragePath: String(raw.logo512StoragePath || ''),
+                logoMaskable512StoragePath: String(raw.logoMaskable512StoragePath || ''),
+                logoVersion: Math.max(1, Math.round(Number(raw.logoVersion) || 1)),
                 logoShape: raw.logoShape === 'square' ? 'square' : 'circle',
                 themePalette: raw.themePalette || 'emerald',
                 surfaceStyle: raw.surfaceStyle === 'classic' ? 'classic' : 'vibrant',
@@ -666,6 +865,10 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
                 academyName: parsed.academyName,
                 tagline: parsed.tagline,
                 logoUrl: parsed.logoUrl,
+                logo192Url: parsed.logo192Url,
+                logo512Url: parsed.logo512Url,
+                logoMaskable512Url: parsed.logoMaskable512Url,
+                logoVersion: parsed.logoVersion,
                 logoShape: parsed.logoShape,
                 themePalette: parsed.themePalette,
               });
@@ -722,10 +925,30 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
         unsubPosts = onSnapshot(
           query(collection(db, postsPath), where('workspaceId', '==', WORKSPACE_ID)),
           (snap) => {
+            const nextLegacyMap = new Map<
+              string,
+              { missingCreatedAt: boolean; missingCreatedBy: boolean }
+            >();
             const list: ContentPost[] = snap.docs.map((d) => {
               const data = d.data();
+              const isLegacy =
+                'status' in data ||
+                'attachmentUrl' in data ||
+                'attachmentStoragePath' in data ||
+                'attachmentName' in data ||
+                !('postStatus' in data) ||
+                !('storyStatus' in data) ||
+                !('createdAt' in data) ||
+                !('createdBy' in data);
+              if (isLegacy) {
+                nextLegacyMap.set(d.id, {
+                  missingCreatedAt: !('createdAt' in data),
+                  missingCreatedBy: !('createdBy' in data),
+                });
+              }
+
               const plannedDate = String(data.plannedDate || '');
-              const plannedTime = String(data.plannedTime || '10:00');
+              const plannedTime = normalizeTimeHHMM(data.plannedTime, '10:00');
               return {
                 id: d.id,
                 workspaceId: String(data.workspaceId || WORKSPACE_ID),
@@ -753,7 +976,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
                 storyTitle: String(data.storyTitle || ''),
                 storyStatus: mapLegacyWorkflowStatus(data.storyStatus),
                 storyPlannedDate: String(data.storyPlannedDate || plannedDate),
-                storyPlannedTime: String(data.storyPlannedTime || plannedTime),
+                storyPlannedTime: normalizeTimeHHMM(data.storyPlannedTime, plannedTime),
                 storyCaptionNotes: String(data.storyCaptionNotes || ''),
                 storyCreativeUrl: String(data.storyCreativeUrl || ''),
                 storyCreativeStoragePath: String(data.storyCreativeStoragePath || ''),
@@ -770,6 +993,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
                 completedAtIso: String(data.completedAtIso || ''),
               };
             });
+            legacyPostMetaRef.current = nextLegacyMap;
             list.sort((a, b) => {
               const dateCmp = a.plannedDate.localeCompare(b.plannedDate);
               if (dateCmp !== 0) return dateCmp;
@@ -1545,6 +1769,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     }
 
     const postRef = doc(db, 'workspaces', WORKSPACE_ID, 'posts', id);
+    const legacyMeta = legacyPostMetaRef.current.get(id);
     const updatePayload: Record<string, unknown> = {
       postStatus: nextPostStatus,
       actualPostingDate: nextActualDate,
@@ -1555,51 +1780,101 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       updatedAt: serverTimestamp(),
     };
 
-    if (updates.topicId !== undefined) updatePayload.topicId = updates.topicId;
-    if (updates.title !== undefined) {
-      updatePayload.title = updates.title.trim().slice(0, 160) || existingPost.title;
-    }
-    if (updates.campusId !== undefined) updatePayload.campusId = updates.campusId;
-    if (updates.postType !== undefined) updatePayload.postType = updates.postType;
-    if (updates.plannedDate !== undefined) updatePayload.plannedDate = updates.plannedDate;
-    if (updates.plannedTime !== undefined) updatePayload.plannedTime = updates.plannedTime;
-    if (updates.captionNotes !== undefined) {
-      updatePayload.captionNotes = updates.captionNotes.trim().slice(0, 2000);
-    }
-    if (updates.postCreativeUrl !== undefined) updatePayload.postCreativeUrl = updates.postCreativeUrl;
-    if (updates.postCreativeStoragePath !== undefined) {
-      updatePayload.postCreativeStoragePath = updates.postCreativeStoragePath;
-    }
-    if (updates.postCreativeName !== undefined) {
-      updatePayload.postCreativeName = updates.postCreativeName.slice(0, 160);
-    }
-    if (updates.postCreativeType !== undefined) {
-      updatePayload.postCreativeType = updates.postCreativeType;
-    }
-    if (updates.storyTitle !== undefined) {
-      updatePayload.storyTitle = updates.storyTitle.trim().slice(0, 160);
-    }
-    if (updates.storyStatus !== undefined) updatePayload.storyStatus = updates.storyStatus;
-    if (updates.storyPlannedDate !== undefined) {
-      updatePayload.storyPlannedDate = updates.storyPlannedDate;
-    }
-    if (updates.storyPlannedTime !== undefined) {
-      updatePayload.storyPlannedTime = updates.storyPlannedTime;
-    }
-    if (updates.storyCaptionNotes !== undefined) {
-      updatePayload.storyCaptionNotes = updates.storyCaptionNotes.trim().slice(0, 1500);
-    }
-    if (updates.storyCreativeUrl !== undefined) {
-      updatePayload.storyCreativeUrl = updates.storyCreativeUrl;
-    }
-    if (updates.storyCreativeStoragePath !== undefined) {
-      updatePayload.storyCreativeStoragePath = updates.storyCreativeStoragePath;
-    }
-    if (updates.storyCreativeName !== undefined) {
-      updatePayload.storyCreativeName = updates.storyCreativeName.slice(0, 160);
-    }
-    if (updates.storyCreativeType !== undefined) {
-      updatePayload.storyCreativeType = updates.storyCreativeType;
+    if (legacyMeta) {
+      updatePayload.topicId = updates.topicId ?? existingPost.topicId;
+      updatePayload.title = (updates.title ?? existingPost.title).trim().slice(0, 160) || 'Scheduled Post';
+      updatePayload.campusId = updates.campusId ?? existingPost.campusId;
+      updatePayload.postType = updates.postType ?? existingPost.postType;
+      updatePayload.plannedDate = updates.plannedDate ?? existingPost.plannedDate;
+      updatePayload.plannedTime = normalizeTimeHHMM(updates.plannedTime ?? existingPost.plannedTime, '10:00');
+      updatePayload.captionNotes = (updates.captionNotes ?? existingPost.captionNotes).trim().slice(0, 2000);
+      updatePayload.postCreativeUrl = updates.postCreativeUrl ?? existingPost.postCreativeUrl;
+      updatePayload.postCreativeStoragePath =
+        updates.postCreativeStoragePath ?? existingPost.postCreativeStoragePath;
+      updatePayload.postCreativeName = (
+        updates.postCreativeName ?? existingPost.postCreativeName
+      ).slice(0, 160);
+      updatePayload.postCreativeType = updates.postCreativeType ?? existingPost.postCreativeType;
+      updatePayload.storyTitle = (updates.storyTitle ?? existingPost.storyTitle).trim().slice(0, 160);
+      updatePayload.storyStatus = updates.storyStatus ?? existingPost.storyStatus;
+      updatePayload.storyPlannedDate =
+        updates.storyPlannedDate ?? existingPost.storyPlannedDate ?? nextPlannedDate;
+      updatePayload.storyPlannedTime = normalizeTimeHHMM(
+        updates.storyPlannedTime ?? existingPost.storyPlannedTime,
+        nextPlannedTime
+      );
+      updatePayload.storyCaptionNotes = (
+        updates.storyCaptionNotes ?? existingPost.storyCaptionNotes
+      )
+        .trim()
+        .slice(0, 1500);
+      updatePayload.storyCreativeUrl = updates.storyCreativeUrl ?? existingPost.storyCreativeUrl;
+      updatePayload.storyCreativeStoragePath =
+        updates.storyCreativeStoragePath ?? existingPost.storyCreativeStoragePath;
+      updatePayload.storyCreativeName = (
+        updates.storyCreativeName ?? existingPost.storyCreativeName
+      ).slice(0, 160);
+      updatePayload.storyCreativeType =
+        updates.storyCreativeType ?? existingPost.storyCreativeType;
+      updatePayload.status = deleteField();
+      updatePayload.attachmentUrl = deleteField();
+      updatePayload.attachmentStoragePath = deleteField();
+      updatePayload.attachmentName = deleteField();
+      if (legacyMeta.missingCreatedBy) {
+        updatePayload.createdBy = existingPost.createdBy || user.uid;
+      }
+      if (legacyMeta.missingCreatedAt) {
+        updatePayload.createdAt = serverTimestamp();
+      }
+    } else {
+      if (updates.topicId !== undefined) updatePayload.topicId = updates.topicId;
+      if (updates.title !== undefined) {
+        updatePayload.title = updates.title.trim().slice(0, 160) || existingPost.title;
+      }
+      if (updates.campusId !== undefined) updatePayload.campusId = updates.campusId;
+      if (updates.postType !== undefined) updatePayload.postType = updates.postType;
+      if (updates.plannedDate !== undefined) updatePayload.plannedDate = updates.plannedDate;
+      if (updates.plannedTime !== undefined) {
+        updatePayload.plannedTime = normalizeTimeHHMM(updates.plannedTime, '10:00');
+      }
+      if (updates.captionNotes !== undefined) {
+        updatePayload.captionNotes = updates.captionNotes.trim().slice(0, 2000);
+      }
+      if (updates.postCreativeUrl !== undefined) updatePayload.postCreativeUrl = updates.postCreativeUrl;
+      if (updates.postCreativeStoragePath !== undefined) {
+        updatePayload.postCreativeStoragePath = updates.postCreativeStoragePath;
+      }
+      if (updates.postCreativeName !== undefined) {
+        updatePayload.postCreativeName = updates.postCreativeName.slice(0, 160);
+      }
+      if (updates.postCreativeType !== undefined) {
+        updatePayload.postCreativeType = updates.postCreativeType;
+      }
+      if (updates.storyTitle !== undefined) {
+        updatePayload.storyTitle = updates.storyTitle.trim().slice(0, 160);
+      }
+      if (updates.storyStatus !== undefined) updatePayload.storyStatus = updates.storyStatus;
+      if (updates.storyPlannedDate !== undefined) {
+        updatePayload.storyPlannedDate = updates.storyPlannedDate;
+      }
+      if (updates.storyPlannedTime !== undefined) {
+        updatePayload.storyPlannedTime = normalizeTimeHHMM(updates.storyPlannedTime, '11:00');
+      }
+      if (updates.storyCaptionNotes !== undefined) {
+        updatePayload.storyCaptionNotes = updates.storyCaptionNotes.trim().slice(0, 1500);
+      }
+      if (updates.storyCreativeUrl !== undefined) {
+        updatePayload.storyCreativeUrl = updates.storyCreativeUrl;
+      }
+      if (updates.storyCreativeStoragePath !== undefined) {
+        updatePayload.storyCreativeStoragePath = updates.storyCreativeStoragePath;
+      }
+      if (updates.storyCreativeName !== undefined) {
+        updatePayload.storyCreativeName = updates.storyCreativeName.slice(0, 160);
+      }
+      if (updates.storyCreativeType !== undefined) {
+        updatePayload.storyCreativeType = updates.storyCreativeType;
+      }
     }
 
     try {
@@ -1834,6 +2109,25 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
   // Settings & Branding
   const saveWorkspaceSettings: PlannerContextValue['saveWorkspaceSettings'] = async (updates) => {
     if (!user || !canManageSettings) return;
+
+    const brandingTouched =
+      updates.logoUrl !== undefined ||
+      updates.logo192Url !== undefined ||
+      updates.logo512Url !== undefined ||
+      updates.logoMaskable512Url !== undefined ||
+      updates.logoShape !== undefined ||
+      updates.academyName !== undefined ||
+      updates.tagline !== undefined ||
+      updates.themePalette !== undefined;
+
+    const nextLogoVersion = Math.max(
+      1,
+      Math.round(
+        updates.logoVersion ??
+          (brandingTouched ? Math.floor(Date.now()) : settings.logoVersion || 1)
+      )
+    );
+
     const merged: WorkspaceSettings = {
       ...settings,
       ...updates,
@@ -1841,6 +2135,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       academyName:
         (updates.academyName ?? settings.academyName).trim().slice(0, 100) || 'Al Miftah Academy',
       tagline: (updates.tagline ?? settings.tagline).trim().slice(0, 160),
+      logoVersion: nextLogoVersion,
       rewardConfig: {
         pointsPerCompletion: Math.min(
           500,
@@ -1899,20 +2194,53 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     };
 
     try {
-      await updateDoc(doc(db, 'workspaces', WORKSPACE_ID, 'settings', 'workspace'), {
+      await Promise.all([
+        updateDoc(doc(db, 'workspaces', WORKSPACE_ID, 'settings', 'workspace'), {
+          academyName: merged.academyName,
+          tagline: merged.tagline,
+          logoUrl: merged.logoUrl,
+          logoStoragePath: merged.logoStoragePath,
+          logo192Url: merged.logo192Url,
+          logo512Url: merged.logo512Url,
+          logoMaskable512Url: merged.logoMaskable512Url,
+          logo192StoragePath: merged.logo192StoragePath,
+          logo512StoragePath: merged.logo512StoragePath,
+          logoMaskable512StoragePath: merged.logoMaskable512StoragePath,
+          logoVersion: merged.logoVersion,
+          logoShape: merged.logoShape,
+          themePalette: merged.themePalette,
+          surfaceStyle: merged.surfaceStyle,
+          rewardConfig: merged.rewardConfig,
+          reminderSettings: merged.reminderSettings,
+          seededDefaults: merged.seededDefaults,
+          updatedAt: serverTimestamp(),
+        }),
+        setDoc(doc(db, 'publicBranding', WORKSPACE_ID), {
+          workspaceId: WORKSPACE_ID,
+          academyName: merged.academyName,
+          tagline: merged.tagline,
+          logoUrl: merged.logoUrl,
+          logo192Url: merged.logo192Url || merged.logoUrl,
+          logo512Url: merged.logo512Url || merged.logoUrl,
+          logoMaskable512Url: merged.logoMaskable512Url || merged.logo512Url || merged.logoUrl,
+          logoVersion: merged.logoVersion,
+          logoShape: merged.logoShape,
+          themePalette: merged.themePalette,
+          updatedAt: serverTimestamp(),
+        }),
+      ]);
+      savePublicBrandingCache(merged);
+      setPublicBranding({
         academyName: merged.academyName,
         tagline: merged.tagline,
         logoUrl: merged.logoUrl,
-        logoStoragePath: merged.logoStoragePath,
+        logo192Url: merged.logo192Url,
+        logo512Url: merged.logo512Url,
+        logoMaskable512Url: merged.logoMaskable512Url,
+        logoVersion: merged.logoVersion,
         logoShape: merged.logoShape,
         themePalette: merged.themePalette,
-        surfaceStyle: merged.surfaceStyle,
-        rewardConfig: merged.rewardConfig,
-        reminderSettings: merged.reminderSettings,
-        seededDefaults: merged.seededDefaults,
-        updatedAt: serverTimestamp(),
       });
-      savePublicBrandingCache(merged);
       showToast({
         type: 'success',
         title: 'Workspace settings saved',
@@ -1926,7 +2254,10 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const uploadAcademyLogo: PlannerContextValue['uploadAcademyLogo'] = async (file) => {
+  const uploadAcademyLogo: PlannerContextValue['uploadAcademyLogo'] = async (
+    file,
+    logoShape = settings.logoShape
+  ) => {
     if (!user || !canManageSettings) throw new Error('Insufficient permissions');
     if (!file.type.startsWith('image/')) {
       throw new Error('Please choose a valid image file (PNG, JPG, WebP, or SVG).');
@@ -1935,26 +2266,109 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       throw new Error('Logo image must be under 2 MB.');
     }
 
+    const version = Math.floor(Date.now());
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 60);
-    const storagePath = `logos/${WORKSPACE_ID}/logo_${Date.now()}_${safeName}`;
+    const storagePath = `logos/${WORKSPACE_ID}/logo_${version}_${safeName}`;
     const storageRef = ref(storage, storagePath);
 
-    await uploadBytes(storageRef, file, { contentType: file.type });
+    await uploadBytes(storageRef, file, {
+      contentType: file.type,
+      cacheControl: 'public, max-age=31536000',
+    });
     const downloadUrl = await getDownloadURL(storageRef);
 
-    if (settings.logoStoragePath && settings.logoStoragePath !== storagePath) {
-      await removeStorageFile(settings.logoStoragePath);
+    let logo192Url = downloadUrl;
+    let logo512Url = downloadUrl;
+    let logoMaskable512Url = downloadUrl;
+    let logo192StoragePath = '';
+    let logo512StoragePath = '';
+    let logoMaskable512StoragePath = '';
+
+    try {
+      const icons = await generatePwaIconsFromFile(file, logoShape);
+      const path192 = `logos/${WORKSPACE_ID}/pwa_192_${version}.png`;
+      const path512 = `logos/${WORKSPACE_ID}/pwa_512_${version}.png`;
+      const pathMaskable = `logos/${WORKSPACE_ID}/pwa_maskable_512_${version}.png`;
+
+      const ref192 = ref(storage, path192);
+      const ref512 = ref(storage, path512);
+      const refMaskable = ref(storage, pathMaskable);
+
+      await Promise.all([
+        uploadBytes(ref192, icons.png192, {
+          contentType: 'image/png',
+          cacheControl: 'public, max-age=31536000',
+        }),
+        uploadBytes(ref512, icons.png512, {
+          contentType: 'image/png',
+          cacheControl: 'public, max-age=31536000',
+        }),
+        uploadBytes(refMaskable, icons.maskable512, {
+          contentType: 'image/png',
+          cacheControl: 'public, max-age=31536000',
+        }),
+      ]);
+
+      [logo192Url, logo512Url, logoMaskable512Url] = await Promise.all([
+        getDownloadURL(ref192),
+        getDownloadURL(ref512),
+        getDownloadURL(refMaskable),
+      ]);
+      logo192StoragePath = path192;
+      logo512StoragePath = path512;
+      logoMaskable512StoragePath = pathMaskable;
+    } catch (err) {
+      console.warn('Fallback to original logo URL for PWA icon sizes:', err);
     }
 
-    return { logoUrl: downloadUrl, logoStoragePath: storagePath };
+    const oldPaths = [
+      settings.logoStoragePath,
+      settings.logo192StoragePath,
+      settings.logo512StoragePath,
+      settings.logoMaskable512StoragePath,
+    ].filter(
+      (p) =>
+        Boolean(p) &&
+        p !== storagePath &&
+        p !== logo192StoragePath &&
+        p !== logo512StoragePath &&
+        p !== logoMaskable512StoragePath
+    );
+    await Promise.all(oldPaths.map((p) => removeStorageFile(p)));
+
+    return {
+      logoUrl: downloadUrl,
+      logoStoragePath: storagePath,
+      logo192Url,
+      logo512Url,
+      logoMaskable512Url,
+      logo192StoragePath,
+      logo512StoragePath,
+      logoMaskable512StoragePath,
+      logoVersion: version,
+    };
   };
 
   const removeAcademyLogo = async () => {
     if (!user || !canManageSettings) return;
-    if (settings.logoStoragePath) {
-      await removeStorageFile(settings.logoStoragePath);
-    }
-    await saveWorkspaceSettings({ logoUrl: '', logoStoragePath: '' });
+    const oldPaths = [
+      settings.logoStoragePath,
+      settings.logo192StoragePath,
+      settings.logo512StoragePath,
+      settings.logoMaskable512StoragePath,
+    ].filter(Boolean);
+    await Promise.all(oldPaths.map((p) => removeStorageFile(p)));
+    await saveWorkspaceSettings({
+      logoUrl: '',
+      logoStoragePath: '',
+      logo192Url: '',
+      logo512Url: '',
+      logoMaskable512Url: '',
+      logo192StoragePath: '',
+      logo512StoragePath: '',
+      logoMaskable512StoragePath: '',
+      logoVersion: Math.floor(Date.now()),
+    });
   };
 
   const seedStarterPosts = async () => {

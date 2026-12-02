@@ -107,6 +107,7 @@ export function Sidebar({
         <div className="flex items-center gap-2.5 min-w-0">
           <AcademyLogo
             logoUrl={settings.logoUrl}
+            logoVersion={settings.logoVersion}
             logoShape={settings.logoShape}
             academyName={settings.academyName}
             className="w-9 h-9 ring-2 ring-white/15"

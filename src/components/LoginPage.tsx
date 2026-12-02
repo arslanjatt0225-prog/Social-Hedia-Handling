@@ -22,6 +22,7 @@ import { usePlanner } from '../context/PlannerContext';
 import { PRIMARY_ADMIN_EMAIL } from '../utils/authConfig';
 import { THEME_PALETTES } from '../utils/themePalettes';
 import { AcademyLogo } from './AcademyLogo';
+import { PWAInstallButton } from './PWAInstallButton';
 
 export function LoginPage() {
   const {
@@ -110,19 +111,23 @@ export function LoginPage() {
           />
 
           <div className="relative space-y-5">
-            <div className="flex items-center gap-3">
-              <AcademyLogo
-                logoUrl={publicBranding.logoUrl}
-                logoShape={publicBranding.logoShape}
-                academyName={publicBranding.academyName}
-                className="w-12 h-12 ring-2 ring-white/20"
-              />
-              <div className="min-w-0">
-                <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight truncate">
-                  {publicBranding.academyName}
-                </h1>
-                <p className="text-xs text-slate-300 truncate">{publicBranding.tagline}</p>
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <AcademyLogo
+                  logoUrl={publicBranding.logoUrl}
+                  logoVersion={publicBranding.logoVersion}
+                  logoShape={publicBranding.logoShape}
+                  academyName={publicBranding.academyName}
+                  className="w-12 h-12 ring-2 ring-white/20"
+                />
+                <div className="min-w-0">
+                  <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight truncate">
+                    {publicBranding.academyName}
+                  </h1>
+                  <p className="text-xs text-slate-300 truncate">{publicBranding.tagline}</p>
+                </div>
               </div>
+              <PWAInstallButton variant="compact" darkSurface />
             </div>
 
             <div>

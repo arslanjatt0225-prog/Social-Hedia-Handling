@@ -7,7 +7,7 @@ service firebase.storage {
     }
 
     match /logos/{workspaceId}/{fileName} {
-      allow read: if isVerifiedMember();
+      allow read: if true;
       allow write: if isVerifiedMember()
         && workspaceId == 'almiftah'
         && request.resource.size < 2 * 1024 * 1024

@@ -15,6 +15,7 @@ import { LogoShape, SettingsTab, SurfaceStyle, ThemePalette } from '../types/pla
 import { THEME_PALETTES } from '../utils/themePalettes';
 import { AcademyLogo } from './AcademyLogo';
 import { ConfirmDeleteModal } from './modals/ConfirmDeleteModal';
+import { PWAInstallButton } from './PWAInstallButton';
 import { TaxonomyManagerView } from './TaxonomyManagerView';
 
 interface SettingsViewProps {
@@ -139,17 +140,42 @@ export function SettingsView({ activeTab, onChangeTab }: SettingsViewProps) {
     try {
       let nextLogoUrl = settings.logoUrl;
       let nextLogoStoragePath = settings.logoStoragePath;
+      let nextLogo192Url = settings.logo192Url;
+      let nextLogo512Url = settings.logo512Url;
+      let nextLogoMaskable512Url = settings.logoMaskable512Url;
+      let nextLogo192StoragePath = settings.logo192StoragePath;
+      let nextLogo512StoragePath = settings.logo512StoragePath;
+      let nextLogoMaskable512StoragePath = settings.logoMaskable512StoragePath;
+      let nextLogoVersion = settings.logoVersion;
+
       if (pendingFile) {
-        const uploaded = await uploadAcademyLogo(pendingFile);
+        const uploaded = await uploadAcademyLogo(pendingFile, logoShape);
         nextLogoUrl = uploaded.logoUrl;
         nextLogoStoragePath = uploaded.logoStoragePath;
+        nextLogo192Url = uploaded.logo192Url;
+        nextLogo512Url = uploaded.logo512Url;
+        nextLogoMaskable512Url = uploaded.logoMaskable512Url;
+        nextLogo192StoragePath = uploaded.logo192StoragePath;
+        nextLogo512StoragePath = uploaded.logo512StoragePath;
+        nextLogoMaskable512StoragePath = uploaded.logoMaskable512StoragePath;
+        nextLogoVersion = uploaded.logoVersion;
+      } else if (logoShape !== settings.logoShape) {
+        nextLogoVersion = Math.floor(Date.now());
       }
+
       await saveWorkspaceSettings({
         academyName: academyName.trim(),
         tagline: tagline.trim(),
         logoShape,
         logoUrl: nextLogoUrl,
         logoStoragePath: nextLogoStoragePath,
+        logo192Url: nextLogo192Url,
+        logo512Url: nextLogo512Url,
+        logoMaskable512Url: nextLogoMaskable512Url,
+        logo192StoragePath: nextLogo192StoragePath,
+        logo512StoragePath: nextLogo512StoragePath,
+        logoMaskable512StoragePath: nextLogoMaskable512StoragePath,
+        logoVersion: nextLogoVersion,
       });
       handleCancelPendingLogo();
     } catch (err) {
@@ -258,19 +284,23 @@ export function SettingsView({ activeTab, onChangeTab }: SettingsViewProps) {
 
       {/* Tab 1: Branding & Logo */}
       {activeTab === 'branding' && (
-        <form
-          onSubmit={handleSaveBranding}
-          className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-xs space-y-5"
-        >
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            <div className="lg:col-span-5 space-y-3">
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col items-center text-center gap-3">
-                <AcademyLogo
-                  logoUrl={effectiveLogoPreview}
-                  logoShape={logoShape}
-                  academyName={academyName || 'Al Miftah Academy'}
-                  className="w-20 h-20 ring-4 ring-white shadow-sm"
-                />
+        <div className="space-y-4">
+          <PWAInstallButton variant="card" />
+
+          <form
+            onSubmit={handleSaveBranding}
+            className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-xs space-y-5"
+          >
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              <div className="lg:col-span-5 space-y-3">
+                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col items-center text-center gap-3">
+                  <AcademyLogo
+                    logoUrl={effectiveLogoPreview}
+                    logoVersion={previewObjectUrl ? undefined : settings.logoVersion}
+                    logoShape={logoShape}
+                    academyName={academyName || 'Al Miftah Academy'}
+                    className="w-20 h-20 ring-4 ring-white shadow-sm"
+                  />
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -370,6 +400,21 @@ export function SettingsView({ activeTab, onChangeTab }: SettingsViewProps) {
                   className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg h-10"
                 />
               </div>
+
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 leading-relaxed space-y-1">
+                <p className="font-semibold text-slate-800">
+                  Global Logo &amp; App Icon Sync
+                </p>
+                <p>
+                  Uploading a logo automatically updates the sidebar, header, login page, browser
+                  tab favicon, and mobile PWA icons (192×192, 512×512, and maskable).
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Note: If the app is already installed on an Android home screen, Android
+                  launchers may keep the previous icon until Chrome refreshes the WebAPK in the
+                  background or you uninstall and reinstall the app.
+                </p>
+              </div>
             </div>
           </div>
 
@@ -387,7 +432,8 @@ export function SettingsView({ activeTab, onChangeTab }: SettingsViewProps) {
               <span>Save Branding</span>
             </button>
           </div>
-        </form>
+          </form>
+        </div>
       )}
 
       {/* Tab 2: Reminder Rules */}

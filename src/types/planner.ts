@@ -78,6 +78,13 @@ export interface WorkspaceSettings {
   tagline: string;
   logoUrl: string;
   logoStoragePath: string;
+  logo192Url: string;
+  logo512Url: string;
+  logoMaskable512Url: string;
+  logo192StoragePath: string;
+  logo512StoragePath: string;
+  logoMaskable512StoragePath: string;
+  logoVersion: number;
   logoShape: LogoShape;
   themePalette: ThemePalette;
   surfaceStyle: SurfaceStyle;
@@ -178,6 +185,10 @@ export interface PublicBrandingCache {
   academyName: string;
   tagline: string;
   logoUrl: string;
+  logo192Url: string;
+  logo512Url: string;
+  logoMaskable512Url: string;
+  logoVersion: number;
   logoShape: LogoShape;
   themePalette: ThemePalette;
 }
