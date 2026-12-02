@@ -1,8 +1,38 @@
-export const TODAY_ISO = '2026-12-02';
+export function getTodayISO(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export const TODAY_ISO = getTodayISO();
 
 export function parseISODate(dateStr: string): Date {
   const [year, month, day] = dateStr.split('-').map(Number);
   return new Date(year, (month || 1) - 1, day || 1);
+}
+
+export function getWeekBoundsISO(refDateStr: string): { start: string; end: string } {
+  const ref = parseISODate(refDateStr);
+  const dayOfWeek = ref.getDay();
+  const start = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate() - dayOfWeek);
+  const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+  return {
+    start: formatDateKey(start),
+    end: formatDateKey(end),
+  };
+}
+
+export function shiftDateISO(dateStr: string, deltaDays: number): string {
+  const d = parseISODate(dateStr);
+  const shifted = new Date(d.getFullYear(), d.getMonth(), d.getDate() + deltaDays);
+  return formatDateKey(shifted);
+}
+
+export function getWeekDatesISO(refDateStr: string): string[] {
+  const { start } = getWeekBoundsISO(refDateStr);
+  return Array.from({ length: 7 }, (_, i) => shiftDateISO(start, i));
 }
 
 export function formatDateKey(date: Date): string {

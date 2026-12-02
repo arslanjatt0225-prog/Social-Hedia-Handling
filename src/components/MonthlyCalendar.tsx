@@ -1,13 +1,15 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useMemo } from 'react';
+import { usePlanner } from '../context/PlannerContext';
 import { ContentPost, PostStatus } from '../types/planner';
 import {
   formatMonthLabel,
   getCalendarDays,
+  getTodayISO,
   shiftMonthKey,
-  TODAY_ISO,
 } from '../utils/dateUtils';
 import { STATUS_STYLES } from '../utils/statusStyles';
+import { THEME_PALETTES } from '../utils/themePalettes';
 
 interface MonthlyCalendarProps {
   monthKey: string;
@@ -28,6 +30,10 @@ export function MonthlyCalendar({
   onChangeMonth,
   onSelectDate,
 }: MonthlyCalendarProps) {
+  const { settings } = usePlanner();
+  const palette = THEME_PALETTES[settings.themePalette] ?? THEME_PALETTES.emerald;
+  const todayISO = getTodayISO();
+
   const days = useMemo(() => getCalendarDays(monthKey), [monthKey]);
 
   const postsByDate = useMemo(() => {
@@ -41,13 +47,12 @@ export function MonthlyCalendar({
   }, [posts]);
 
   const handleJumpToday = () => {
-    onChangeMonth(TODAY_ISO.slice(0, 7));
-    onSelectDate(TODAY_ISO);
+    onChangeMonth(todayISO.slice(0, 7));
+    onSelectDate(todayISO);
   };
 
   return (
-    <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-      {/* Calendar Header */}
+    <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
       <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
         <h3 className="font-display text-base font-semibold text-slate-900 truncate">
           {formatMonthLabel(monthKey)}
@@ -80,7 +85,6 @@ export function MonthlyCalendar({
         </div>
       </div>
 
-      {/* Weekday Column Titles */}
       <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50/80">
         {WEEKDAYS.map((day) => (
           <div
@@ -92,12 +96,11 @@ export function MonthlyCalendar({
         ))}
       </div>
 
-      {/* Calendar Grid */}
       <div className="grid grid-cols-7 divide-x divide-y divide-slate-100">
         {days.map((cell) => {
           const dayPosts = postsByDate.get(cell.dateKey) ?? [];
           const isSelected = cell.dateKey === selectedDate;
-          const isToday = cell.dateKey === TODAY_ISO;
+          const isToday = cell.dateKey === todayISO;
 
           const doneCount = dayPosts.filter((p) => p.status === PostStatus.PostDone).length;
           const plannedCount = dayPosts.filter((p) => p.status === PostStatus.Planned).length;
@@ -115,9 +118,9 @@ export function MonthlyCalendar({
               }}
               aria-label={`${cell.dateKey}, ${dayPosts.length} planned posts`}
               aria-pressed={isSelected}
-              className={`group relative min-h-[58px] sm:min-h-[84px] p-1.5 sm:p-2 text-left flex flex-col justify-between transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-800 ${
+              className={`group relative min-h-[58px] sm:min-h-[84px] p-1.5 sm:p-2 text-left flex flex-col justify-between transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-700 ${
                 isSelected
-                  ? 'bg-emerald-50/70 ring-2 ring-inset ring-emerald-800'
+                  ? palette.selectedCellClass
                   : cell.inCurrentMonth
                   ? 'bg-white hover:bg-slate-50'
                   : 'bg-slate-50/50 text-slate-400 hover:bg-slate-100/70'
@@ -127,9 +130,9 @@ export function MonthlyCalendar({
                 <span
                   className={`inline-flex items-center justify-center w-6 h-6 rounded-md text-xs font-mono tabular-nums ${
                     isToday
-                      ? 'bg-emerald-900 text-white font-semibold'
+                      ? `${palette.todayBadgeClass} font-semibold`
                       : isSelected
-                      ? 'text-emerald-950 font-bold'
+                      ? 'text-slate-950 font-bold'
                       : cell.inCurrentMonth
                       ? 'text-slate-800 font-medium'
                       : 'text-slate-400'
@@ -145,22 +148,20 @@ export function MonthlyCalendar({
                 )}
               </div>
 
-              {/* Mobile compact status dots */}
               {dayPosts.length > 0 && (
                 <div className="flex sm:hidden items-center gap-1 mt-1">
                   {doneCount > 0 && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-700" aria-hidden="true" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" aria-hidden="true" />
                   )}
                   {plannedCount > 0 && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-sky-600" aria-hidden="true" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-sky-500" aria-hidden="true" />
                   )}
                   {notProperCount > 0 && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-rose-600" aria-hidden="true" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500" aria-hidden="true" />
                   )}
                 </div>
               )}
 
-              {/* Desktop mini post previews (up to 2 items + overflow count) */}
               {dayPosts.length > 0 && (
                 <div className="hidden sm:flex flex-col gap-1 mt-1.5 w-full overflow-hidden">
                   {dayPosts.slice(0, 2).map((post) => {
@@ -192,24 +193,23 @@ export function MonthlyCalendar({
         })}
       </div>
 
-      {/* Calendar Legend */}
       <div className="px-4 sm:px-5 py-2.5 bg-slate-50/70 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
         <div className="flex flex-wrap items-center gap-4">
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-emerald-700" aria-hidden="true" />
-            <span>Post Done</span>
+            <span className="w-2 h-2 rounded-full bg-emerald-600" aria-hidden="true" />
+            <span>{settings.statusLabels.PostDone}</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-sky-600" aria-hidden="true" />
-            <span>Planned</span>
+            <span className="w-2 h-2 rounded-full bg-sky-500" aria-hidden="true" />
+            <span>{settings.statusLabels.Planned}</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-rose-600" aria-hidden="true" />
-            <span>Not Proper</span>
+            <span className="w-2 h-2 rounded-full bg-rose-500" aria-hidden="true" />
+            <span>{settings.statusLabels.NotProper}</span>
           </span>
         </div>
         <span className="text-[11px] text-slate-500">
-          Select any date to view or add posts for that day
+          Select any date to view or schedule posts for that day
         </span>
       </div>
     </div>

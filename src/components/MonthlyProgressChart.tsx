@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
+import { usePlanner } from '../context/PlannerContext';
 import { ContentPost, PostStatus } from '../types/planner';
 import { formatShortMonthLabel, getMonthKey, parseISODate } from '../utils/dateUtils';
 
 interface MonthlyProgressChartProps {
   posts: ContentPost[];
-  selectedMonthKey: string; // 'all' or 'YYYY-MM'
-  activeMonthFallback: string; // e.g. '2026-12'
+  selectedMonthKey: string;
+  activeMonthFallback: string;
 }
 
 interface ChartBucket {
@@ -23,6 +24,7 @@ export function MonthlyProgressChart({
   selectedMonthKey,
   activeMonthFallback,
 }: MonthlyProgressChartProps) {
+  const { settings } = usePlanner();
   const [chartMode, setChartMode] = useState<'monthly' | 'weekly'>('monthly');
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
 
@@ -55,7 +57,6 @@ export function MonthlyProgressChart({
       });
     }
 
-    // Weekly breakdown for targetMonthForWeekly (Weeks 1-5)
     const weekBuckets = [
       { key: 'w1', label: 'Days 1–7', min: 1, max: 7 },
       { key: 'w2', label: 'Days 8–14', min: 8, max: 14 },
@@ -91,7 +92,6 @@ export function MonthlyProgressChart({
 
   const maxTotal = useMemo(() => {
     const highest = Math.max(...buckets.map((b) => b.total), 1);
-    // Round up nicely for clean Y-axis ticks
     return Math.max(4, Math.ceil(highest / 2) * 2);
   }, [buckets]);
 
@@ -111,7 +111,7 @@ export function MonthlyProgressChart({
   const yTicks = [0, Math.round(maxTotal / 2), maxTotal];
 
   return (
-    <section className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 flex flex-col justify-between">
+    <section className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 shadow-xs flex flex-col justify-between">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
         <div>
           <h2 className="font-display text-base font-semibold text-slate-900">
@@ -162,16 +162,16 @@ export function MonthlyProgressChart({
       <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-4 border-b border-slate-100">
         <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600">
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-xs bg-emerald-700" aria-hidden="true" />
-            <span>Post Done</span>
+            <span className="w-2.5 h-2.5 rounded-xs bg-emerald-600" aria-hidden="true" />
+            <span>{settings.statusLabels.PostDone}</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-xs bg-sky-600" aria-hidden="true" />
-            <span>Planned</span>
+            <span className="w-2.5 h-2.5 rounded-xs bg-sky-500" aria-hidden="true" />
+            <span>{settings.statusLabels.Planned}</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-xs bg-rose-600" aria-hidden="true" />
-            <span>Not Proper</span>
+            <span className="w-2.5 h-2.5 rounded-xs bg-rose-500" aria-hidden="true" />
+            <span>{settings.statusLabels.NotProper}</span>
           </span>
         </div>
 
@@ -182,15 +182,15 @@ export function MonthlyProgressChart({
             <span aria-hidden="true" className="text-slate-300">
               ·
             </span>
-            <span>{activeBucket.planned} planned</span>
+            <span>{activeBucket.planned} pending</span>
             <span aria-hidden="true" className="text-slate-300">
               ·
             </span>
-            <span className="text-rose-700">{activeBucket.notProper} not proper</span>
+            <span className="text-rose-700">{activeBucket.notProper} flagged</span>
             <span aria-hidden="true" className="text-slate-300">
               ·
             </span>
-            <span className="font-mono font-semibold text-emerald-800">
+            <span className="font-mono font-semibold text-emerald-700">
               {activeBucket.completionPct}%
             </span>
           </div>
@@ -199,7 +199,6 @@ export function MonthlyProgressChart({
 
       {/* Responsive Stacked Bar Chart */}
       <div className="relative h-56 flex items-end gap-2 sm:gap-4 pt-4">
-        {/* Y-Axis labels */}
         <div className="flex flex-col justify-between h-44 pr-2 text-[11px] font-mono tabular-nums text-slate-400 select-none shrink-0">
           {yTicks
             .slice()
@@ -211,9 +210,7 @@ export function MonthlyProgressChart({
             ))}
         </div>
 
-        {/* Plot area */}
         <div className="relative flex-1 h-44 flex items-end justify-around gap-2 sm:gap-4 border-b border-slate-200">
-          {/* Horizontal reference gridlines */}
           <div className="pointer-events-none absolute inset-0 flex flex-col justify-between">
             <div className="border-t border-dashed border-slate-100 w-full" />
             <div className="border-t border-dashed border-slate-100 w-full" />
@@ -236,7 +233,6 @@ export function MonthlyProgressChart({
                 className="group relative flex-1 max-w-[72px] h-full flex flex-col justify-end items-center focus:outline-none"
                 aria-label={`${bucket.label}: ${bucket.done} done, ${bucket.planned} planned, ${bucket.notProper} not proper`}
               >
-                {/* Total label above bar */}
                 <span
                   className={`mb-1.5 text-[11px] font-mono tabular-nums transition-colors ${
                     isHighlighted ? 'text-slate-900 font-semibold' : 'text-slate-500'
@@ -245,10 +241,9 @@ export function MonthlyProgressChart({
                   {bucket.total}
                 </span>
 
-                {/* Stacked bar column */}
                 <div
                   className={`w-full max-w-[38px] rounded-t-md overflow-hidden flex flex-col-reverse transition-opacity ${
-                    isHighlighted ? 'ring-2 ring-emerald-900/20' : 'opacity-90 group-hover:opacity-100'
+                    isHighlighted ? 'ring-2 ring-emerald-700/25' : 'opacity-90 group-hover:opacity-100'
                   }`}
                   style={{ height: 'calc(100% - 22px)' }}
                 >
@@ -258,19 +253,19 @@ export function MonthlyProgressChart({
                     <>
                       {bucket.done > 0 && (
                         <div
-                          className="w-full bg-emerald-700 transition-all duration-300"
+                          className="w-full bg-gradient-to-t from-emerald-600 to-teal-500 transition-all duration-300"
                           style={{ height: `${donePct}%` }}
                         />
                       )}
                       {bucket.planned > 0 && (
                         <div
-                          className="w-full bg-sky-600 transition-all duration-300"
+                          className="w-full bg-gradient-to-t from-sky-600 to-blue-400 transition-all duration-300"
                           style={{ height: `${plannedPct}%` }}
                         />
                       )}
                       {bucket.notProper > 0 && (
                         <div
-                          className="w-full bg-rose-600 transition-all duration-300"
+                          className="w-full bg-gradient-to-t from-rose-600 to-pink-500 transition-all duration-300"
                           style={{ height: `${notProperPct}%` }}
                         />
                       )}

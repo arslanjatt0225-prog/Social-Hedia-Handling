@@ -1,0 +1,31 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isAuthorizedAdmin(userId) {
+      return request.auth != null
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'arslanjatt0225@gmail.com';
+    }
+
+    match /logos/{userId}/{fileName} {
+      allow read: if isAuthorizedAdmin(userId);
+      allow write: if isAuthorizedAdmin(userId)
+        && request.resource.size < 2 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow delete: if isAuthorizedAdmin(userId);
+    }
+
+    match /attachments/{userId}/{fileName} {
+      allow read: if isAuthorizedAdmin(userId);
+      allow write: if isAuthorizedAdmin(userId)
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow delete: if isAuthorizedAdmin(userId);
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

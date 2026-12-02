@@ -1,8 +1,9 @@
-import { Plus, X } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import { ImagePlus, Loader2, Plus, Trash2, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
 import { usePlanner } from '../../context/PlannerContext';
 import { ContentPost, PostStatus, PostType } from '../../types/planner';
-import { TODAY_ISO } from '../../utils/dateUtils';
+import { getTodayISO } from '../../utils/dateUtils';
+import { THEME_PALETTES } from '../../utils/themePalettes';
 
 interface PostFormModalProps {
   isOpen: boolean;
@@ -19,18 +20,38 @@ export function PostFormModal({
   onClose,
   onSaved,
 }: PostFormModalProps) {
-  const { campuses, topics, addPost, updatePost, addTopic, addCampus } = usePlanner();
+  const {
+    posts,
+    campuses,
+    topics,
+    settings,
+    addPost,
+    updatePost,
+    addTopic,
+    addCampus,
+    uploadPostAttachment,
+    removeStorageFile,
+  } = usePlanner();
+  const palette = THEME_PALETTES[settings.themePalette] ?? THEME_PALETTES.emerald;
+  const todayISO = getTodayISO();
 
   const [topicId, setTopicId] = useState('');
   const [campusId, setCampusId] = useState('');
   const [postType, setPostType] = useState<PostType>(PostType.Carousel);
-  const [plannedDate, setPlannedDate] = useState(TODAY_ISO);
+  const [plannedDate, setPlannedDate] = useState(todayISO);
   const [status, setStatus] = useState<PostStatus>(PostStatus.Planned);
   const [actualPostingDate, setActualPostingDate] = useState('');
   const [captionNotes, setCaptionNotes] = useState('');
-  const [error, setError] = useState('');
 
-  // Quick inline creation for Topic & Campus
+  // Optional creative/image attachment state
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [previewObjectUrl, setPreviewObjectUrl] = useState('');
+  const [removeExistingAttachment, setRemoveExistingAttachment] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
   const [addingTopic, setAddingTopic] = useState(false);
   const [newTopicName, setNewTopicName] = useState('');
   const [addingCampus, setAddingCampus] = useState(false);
@@ -39,10 +60,18 @@ export function PostFormModal({
   useEffect(() => {
     if (!isOpen) return;
     setError('');
+    setSubmitting(false);
     setAddingTopic(false);
     setNewTopicName('');
     setAddingCampus(false);
     setNewCampusName('');
+    setPendingFile(null);
+    setRemoveExistingAttachment(false);
+    if (previewObjectUrl) {
+      URL.revokeObjectURL(previewObjectUrl);
+      setPreviewObjectUrl('');
+    }
+    if (fileInputRef.current) fileInputRef.current.value = '';
 
     if (editingPost) {
       setTopicId(editingPost.topicId);
@@ -56,34 +85,74 @@ export function PostFormModal({
       setTopicId(topics[0]?.id ?? '');
       setCampusId(campuses[0]?.id ?? '');
       setPostType(PostType.Carousel);
-      setPlannedDate(defaultDate || TODAY_ISO);
+      setPlannedDate(defaultDate || todayISO);
       setStatus(PostStatus.Planned);
       setActualPostingDate('');
       setCaptionNotes('');
     }
-  }, [isOpen, editingPost, defaultDate, topics, campuses]);
+  }, [isOpen, editingPost, defaultDate, topics, campuses, todayISO]);
+
+  useEffect(() => {
+    return () => {
+      if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
+    };
+  }, [previewObjectUrl]);
 
   useEffect(() => {
     if (!isOpen) return;
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && !submitting) onClose();
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [isOpen, onClose]);
+  }, [isOpen, submitting, onClose]);
 
   if (!isOpen) return null;
 
-  const handleQuickCreateTopic = () => {
+  const handleSelectAttachment = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setError('Please select a PNG, JPG, WebP, or GIF image for the creative attachment.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Creative attachment must be smaller than 5 MB.');
+      return;
+    }
+
+    setError('');
+    if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
+    setPreviewObjectUrl(URL.createObjectURL(file));
+    setPendingFile(file);
+    setRemoveExistingAttachment(false);
+  };
+
+  const handleClearAttachment = () => {
+    if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
+    setPreviewObjectUrl('');
+    setPendingFile(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    if (editingPost?.attachmentUrl) {
+      setRemoveExistingAttachment(true);
+    }
+  };
+
+  const handleQuickCreateTopic = async () => {
     const trimmed = newTopicName.trim();
     if (!trimmed) return;
-    const created = addTopic({ name: trimmed, category: 'General' });
+    const created = await addTopic({
+      name: trimmed,
+      category: 'General',
+      color: 'emerald',
+    });
     setTopicId(created.id);
     setNewTopicName('');
     setAddingTopic(false);
   };
 
-  const handleQuickCreateCampus = () => {
+  const handleQuickCreateCampus = async () => {
     const trimmed = newCampusName.trim();
     if (!trimmed) return;
     const code = trimmed
@@ -92,18 +161,21 @@ export function PostFormModal({
       .join('')
       .toUpperCase()
       .slice(0, 4);
-    const created = addCampus({
+    const created = await addCampus({
       name: trimmed,
       code: `${code || 'AC'}-01`,
       location: 'Academy Wing',
+      color: 'sky',
     });
     setCampusId(created.id);
     setNewCampusName('');
     setAddingCampus(false);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
+
     if (!topicId) {
       setError('Please select or create a post topic.');
       return;
@@ -112,36 +184,88 @@ export function PostFormModal({
       setError('Please select or create a campus.');
       return;
     }
-    if (!plannedDate) {
-      setError('Please choose a planned posting date.');
+    if (!plannedDate || !/^\d{4}-\d{2}-\d{2}$/.test(plannedDate)) {
+      setError('Please choose a valid planned posting date.');
       return;
     }
 
-    if (editingPost) {
-      updatePost(editingPost.id, {
-        topicId,
-        campusId,
-        postType,
-        plannedDate,
-        status,
-        actualPostingDate,
-        captionNotes: captionNotes.trim(),
-      });
-    } else {
-      addPost({
-        topicId,
-        campusId,
-        postType,
-        plannedDate,
-        status,
-        actualPostingDate,
-        captionNotes: captionNotes.trim(),
-      });
+    // Prevent accidental duplicate entries on the same date, campus, topic, and format
+    const duplicate = posts.find(
+      (p) =>
+        p.id !== editingPost?.id &&
+        p.topicId === topicId &&
+        p.campusId === campusId &&
+        p.postType === postType &&
+        p.plannedDate === plannedDate
+    );
+    if (duplicate) {
+      setError(
+        'A post with this exact topic, campus, format, and planned date already exists. Edit the existing post or change one of the fields.'
+      );
+      return;
     }
 
-    onSaved?.(plannedDate);
-    onClose();
+    setSubmitting(true);
+    setError('');
+    try {
+      let nextAttachmentUrl = removeExistingAttachment ? '' : editingPost?.attachmentUrl ?? '';
+      let nextAttachmentStoragePath = removeExistingAttachment
+        ? ''
+        : editingPost?.attachmentStoragePath ?? '';
+      let nextAttachmentName = removeExistingAttachment ? '' : editingPost?.attachmentName ?? '';
+
+      if (pendingFile) {
+        const uploaded = await uploadPostAttachment(pendingFile);
+        if (editingPost?.attachmentStoragePath) {
+          await removeStorageFile(editingPost.attachmentStoragePath);
+        }
+        nextAttachmentUrl = uploaded.attachmentUrl;
+        nextAttachmentStoragePath = uploaded.attachmentStoragePath;
+        nextAttachmentName = uploaded.attachmentName;
+      } else if (removeExistingAttachment && editingPost?.attachmentStoragePath) {
+        await removeStorageFile(editingPost.attachmentStoragePath);
+      }
+
+      if (editingPost) {
+        await updatePost(editingPost.id, {
+          topicId,
+          campusId,
+          postType,
+          plannedDate,
+          status,
+          actualPostingDate,
+          captionNotes: captionNotes.trim(),
+          attachmentUrl: nextAttachmentUrl,
+          attachmentStoragePath: nextAttachmentStoragePath,
+          attachmentName: nextAttachmentName,
+        });
+      } else {
+        await addPost({
+          topicId,
+          campusId,
+          postType,
+          plannedDate,
+          status,
+          actualPostingDate,
+          captionNotes: captionNotes.trim(),
+          attachmentUrl: nextAttachmentUrl,
+          attachmentStoragePath: nextAttachmentStoragePath,
+          attachmentName: nextAttachmentName,
+        });
+      }
+      onSaved?.(plannedDate);
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save post. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
+
+  const activePreviewUrl =
+    previewObjectUrl || (!removeExistingAttachment ? editingPost?.attachmentUrl ?? '' : '');
+  const activeAttachmentName =
+    pendingFile?.name || (!removeExistingAttachment ? editingPost?.attachmentName ?? '' : '');
 
   return (
     <div
@@ -157,6 +281,7 @@ export function PostFormModal({
           </h3>
           <button
             type="button"
+            disabled={submitting}
             onClick={onClose}
             aria-label="Close form"
             className="w-9 h-9 rounded-lg inline-flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors"
@@ -181,7 +306,7 @@ export function PostFormModal({
               <button
                 type="button"
                 onClick={() => setAddingTopic((v) => !v)}
-                className="inline-flex items-center gap-1 text-xs font-medium text-emerald-800 hover:text-emerald-950"
+                className={`inline-flex items-center gap-1 text-xs font-semibold ${palette.accentText}`}
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{addingTopic ? 'Cancel' : 'New Topic'}</span>
@@ -192,15 +317,16 @@ export function PostFormModal({
               <div className="flex items-center gap-2">
                 <input
                   type="text"
+                  maxLength={80}
                   value={newTopicName}
                   onChange={(e) => setNewTopicName(e.target.value)}
                   placeholder="Enter new topic title..."
-                  className="flex-1 px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-800 min-h-[40px]"
+                  className="flex-1 px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 min-h-[40px]"
                 />
                 <button
                   type="button"
-                  onClick={handleQuickCreateTopic}
-                  className="px-3 py-2 text-xs font-semibold text-white bg-emerald-900 hover:bg-emerald-800 rounded-lg min-h-[40px]"
+                  onClick={() => void handleQuickCreateTopic()}
+                  className={`px-3 py-2 text-xs font-semibold rounded-lg min-h-[40px] ${palette.primaryBtn}`}
                 >
                   Add
                 </button>
@@ -210,7 +336,7 @@ export function PostFormModal({
                 id="post-topic-input"
                 value={topicId}
                 onChange={(e) => setTopicId(e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 min-h-[40px] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-800"
+                className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 min-h-[40px] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
               >
                 {topics.length === 0 && <option value="">No topics available</option>}
                 {topics.map((t) => (
@@ -232,7 +358,7 @@ export function PostFormModal({
                 <button
                   type="button"
                   onClick={() => setAddingCampus((v) => !v)}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-emerald-800 hover:text-emerald-950"
+                  className={`inline-flex items-center gap-1 text-xs font-semibold ${palette.accentText}`}
                 >
                   <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{addingCampus ? 'Cancel' : 'New Campus'}</span>
@@ -243,15 +369,16 @@ export function PostFormModal({
                 <div className="flex items-center gap-2">
                   <input
                     type="text"
+                    maxLength={80}
                     value={newCampusName}
                     onChange={(e) => setNewCampusName(e.target.value)}
                     placeholder="Campus name..."
-                    className="flex-1 px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-800 min-h-[40px]"
+                    className="flex-1 px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 min-h-[40px]"
                   />
                   <button
                     type="button"
-                    onClick={handleQuickCreateCampus}
-                    className="px-3 py-2 text-xs font-semibold text-white bg-emerald-900 hover:bg-emerald-800 rounded-lg min-h-[40px]"
+                    onClick={() => void handleQuickCreateCampus()}
+                    className={`px-3 py-2 text-xs font-semibold rounded-lg min-h-[40px] ${palette.primaryBtn}`}
                   >
                     Add
                   </button>
@@ -261,7 +388,7 @@ export function PostFormModal({
                   id="post-campus-input"
                   value={campusId}
                   onChange={(e) => setCampusId(e.target.value)}
-                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 min-h-[40px] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-800"
+                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 min-h-[40px] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
                 >
                   {campuses.length === 0 && <option value="">No campuses available</option>}
                   {campuses.map((c) => (
@@ -284,7 +411,7 @@ export function PostFormModal({
                 id="post-type-input"
                 value={postType}
                 onChange={(e) => setPostType(e.target.value as PostType)}
-                className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 min-h-[40px] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-800"
+                className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 min-h-[40px] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
               >
                 {Object.values(PostType).map((type) => (
                   <option key={type} value={type}>
@@ -310,7 +437,7 @@ export function PostFormModal({
                 required
                 value={plannedDate}
                 onChange={(e) => setPlannedDate(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg text-slate-900 min-h-[40px] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-800"
+                className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg text-slate-900 min-h-[40px] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
               />
             </div>
 
@@ -328,14 +455,14 @@ export function PostFormModal({
                   const next = e.target.value as PostStatus;
                   setStatus(next);
                   if (next === PostStatus.PostDone && !actualPostingDate) {
-                    setActualPostingDate(plannedDate || TODAY_ISO);
+                    setActualPostingDate(plannedDate || todayISO);
                   }
                 }}
-                className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 min-h-[40px] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-800"
+                className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 min-h-[40px] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
               >
-                <option value={PostStatus.Planned}>Planned</option>
-                <option value={PostStatus.PostDone}>Post Done</option>
-                <option value={PostStatus.NotProper}>Not Proper</option>
+                <option value={PostStatus.Planned}>{settings.statusLabels.Planned}</option>
+                <option value={PostStatus.PostDone}>{settings.statusLabels.PostDone}</option>
+                <option value={PostStatus.NotProper}>{settings.statusLabels.NotProper}</option>
               </select>
             </div>
 
@@ -362,7 +489,7 @@ export function PostFormModal({
                 type="date"
                 value={actualPostingDate}
                 onChange={(e) => setActualPostingDate(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg text-slate-900 min-h-[40px] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-800"
+                className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg text-slate-900 min-h-[40px] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
               />
             </div>
           </div>
@@ -373,21 +500,83 @@ export function PostFormModal({
               htmlFor="post-caption-input"
               className="block text-xs font-semibold text-slate-700 mb-1"
             >
-              Caption & Notes
+              Caption &amp; Notes
             </label>
             <textarea
               id="post-caption-input"
-              rows={4}
+              rows={3}
+              maxLength={2000}
               value={captionNotes}
               onChange={(e) => setCaptionNotes(e.target.value)}
               placeholder="Write post caption draft, creative brief, hashtags, or review feedback..."
-              className="w-full px-3 py-2.5 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-800 resize-y"
+              className="w-full px-3 py-2.5 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 resize-y"
             />
+          </div>
+
+          {/* Optional Creative / Image Attachment */}
+          <div>
+            <span className="block text-xs font-semibold text-slate-700 mb-1.5">
+              Creative Attachment (Optional · stored in Firebase Storage)
+            </span>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              onChange={handleSelectAttachment}
+              className="hidden"
+              aria-label="Upload post creative image"
+            />
+
+            {activePreviewUrl ? (
+              <div className="p-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center gap-3">
+                <img
+                  src={activePreviewUrl}
+                  alt={activeAttachmentName || 'Post attachment preview'}
+                  className="w-16 h-16 rounded-lg object-cover border border-slate-200 bg-white shrink-0"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-slate-800 truncate">
+                    {activeAttachmentName || 'Attached Creative'}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    {pendingFile ? 'Ready to upload on save' : 'Stored in Firebase Storage'}
+                  </p>
+                  <div className="flex items-center gap-2 mt-1.5">
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="text-[11px] font-semibold text-slate-700 hover:text-slate-900 underline"
+                    >
+                      Replace
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleClearAttachment}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-700 hover:text-rose-800"
+                    >
+                      <Trash2 className="w-3 h-3" aria-hidden="true" />
+                      <span>Remove</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="w-full py-3 px-4 rounded-xl border border-dashed border-slate-300 hover:border-slate-400 bg-slate-50/60 hover:bg-slate-50 text-xs font-medium text-slate-600 flex items-center justify-center gap-2 transition-colors"
+              >
+                <ImagePlus className="w-4 h-4 text-slate-500" aria-hidden="true" />
+                <span>Attach post image / design mockup (PNG, JPG, WebP up to 5 MB)</span>
+              </button>
+            )}
           </div>
 
           <div className="pt-2 flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 border-t border-slate-100">
             <button
               type="button"
+              disabled={submitting}
               onClick={onClose}
               className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors min-h-[40px]"
             >
@@ -395,9 +584,17 @@ export function PostFormModal({
             </button>
             <button
               type="submit"
-              className="px-5 py-2 text-sm font-semibold text-white bg-emerald-900 hover:bg-emerald-800 rounded-lg transition-colors min-h-[40px]"
+              disabled={submitting}
+              className={`inline-flex items-center justify-center gap-2 px-5 py-2 text-sm font-semibold rounded-lg transition-all min-h-[40px] disabled:opacity-60 ${palette.primaryBtn}`}
             >
-              {editingPost ? 'Save Changes' : 'Create Post'}
+              {submitting && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+              <span>
+                {submitting
+                  ? 'Saving...'
+                  : editingPost
+                  ? 'Save Changes'
+                  : 'Create Post'}
+              </span>
             </button>
           </div>
         </form>

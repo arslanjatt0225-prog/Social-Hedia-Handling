@@ -1,0 +1,506 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared Primitive Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAuthorizedAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'arslanjatt0225@gmail.com';
+    }
+
+    function isAuthorizedOwner(userId) {
+      return isAuthorizedAdmin() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidOptionalId(id) {
+      return id is string && (id == '' || (id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$')));
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidPalette(val) {
+      return val is string && val in ['emerald', 'sapphire', 'violet', 'amber', 'rose'];
+    }
+
+    function isValidItemColor(val) {
+      return val is string && val in ['emerald', 'sky', 'violet', 'amber', 'rose', 'teal'];
+    }
+
+    function isValidPostType(val) {
+      return val is string && val in [
+        'Reel / Short Video',
+        'Carousel',
+        'Static Graphic',
+        'Story',
+        'Photo Post',
+        'Announcement'
+      ];
+    }
+
+    function isValidPostStatus(val) {
+      return val is string && val in ['Planned', 'Post Done', 'Not Proper'];
+    }
+
+    function isValidTrackingStatus(val) {
+      return val is string && val in ['Posted', 'Not Posted', 'Post Not Required'];
+    }
+
+    function isValidMissReason(val) {
+      return val is string && val in [
+        '',
+        'Content not ready',
+        'Approval pending',
+        'Technical issue',
+        'Missed schedule',
+        'Other'
+      ];
+    }
+
+    function isValidDateString(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidOptionalDateString(val) {
+      return val is string && (val == '' || (val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$')));
+    }
+
+    function isValidOptionalTimeString(val) {
+      return val is string && (val == '' || (val.size() == 5 && val.matches('^\\d{2}:\\d{2}$')));
+    }
+
+    function isValidHttpsOrEmpty(val) {
+      return val is string && val.size() <= 2000 && (val == '' || val.matches('^https://.*'));
+    }
+
+    function isValidStatusLabels(labels) {
+      return labels is map
+        && labels.keys().hasAll(['Planned', 'PostDone', 'NotProper'])
+        && labels.keys().hasOnly(['Planned', 'PostDone', 'NotProper'])
+        && labels.Planned is string && labels.Planned.size() >= 1 && labels.Planned.size() <= 40
+        && labels.PostDone is string && labels.PostDone.size() >= 1 && labels.PostDone.size() <= 40
+        && labels.NotProper is string && labels.NotProper.size() >= 1 && labels.NotProper.size() <= 40;
+    }
+
+    function isValidRewardConfig(cfg) {
+      return cfg is map
+        && cfg.keys().hasAll([
+          'pointsPerCompletion',
+          'onTimeBonus',
+          'streakBonusThreshold',
+          'dailyTarget',
+          'weeklyTarget'
+        ])
+        && cfg.keys().hasOnly([
+          'pointsPerCompletion',
+          'onTimeBonus',
+          'streakBonusThreshold',
+          'dailyTarget',
+          'weeklyTarget'
+        ])
+        && cfg.pointsPerCompletion is int && cfg.pointsPerCompletion >= 1 && cfg.pointsPerCompletion <= 500
+        && cfg.onTimeBonus is int && cfg.onTimeBonus >= 0 && cfg.onTimeBonus <= 500
+        && cfg.streakBonusThreshold is int && cfg.streakBonusThreshold >= 1 && cfg.streakBonusThreshold <= 30
+        && cfg.dailyTarget is int && cfg.dailyTarget >= 1 && cfg.dailyTarget <= 20
+        && cfg.weeklyTarget is int && cfg.weeklyTarget >= 1 && cfg.weeklyTarget <= 50;
+    }
+
+    // Entity Validation Blueprints
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceSettings(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'academyName',
+          'tagline',
+          'logoUrl',
+          'logoStoragePath',
+          'logoShape',
+          'themePalette',
+          'surfaceStyle',
+          'statusLabels',
+          'rewardConfig',
+          'seededDefaults',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'academyName',
+          'tagline',
+          'logoUrl',
+          'logoStoragePath',
+          'logoShape',
+          'themePalette',
+          'surfaceStyle',
+          'statusLabels',
+          'rewardConfig',
+          'seededDefaults',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.academyName is string && data.academyName.size() >= 1 && data.academyName.size() <= 100
+        && data.tagline is string && data.tagline.size() <= 160
+        && isValidHttpsOrEmpty(data.logoUrl)
+        && data.logoStoragePath is string && data.logoStoragePath.size() <= 300
+        && data.logoShape is string && data.logoShape in ['circle', 'square']
+        && isValidPalette(data.themePalette)
+        && data.surfaceStyle is string && data.surfaceStyle in ['vibrant', 'classic']
+        && isValidStatusLabels(data.statusLabels)
+        && isValidRewardConfig(data.rewardConfig)
+        && data.seededDefaults is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCampus(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'code', 'location', 'color', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'code', 'location', 'color', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 20
+        && data.location is string && data.location.size() <= 120
+        && isValidItemColor(data.color)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTopic(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'category', 'color', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'category', 'color', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 50
+        && isValidItemColor(data.color)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidContentPost(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'topicId',
+          'campusId',
+          'postType',
+          'plannedDate',
+          'status',
+          'captionNotes',
+          'actualPostingDate',
+          'attachmentUrl',
+          'attachmentStoragePath',
+          'attachmentName',
+          'pointsAwarded',
+          'onTimeBonusAwarded',
+          'completedAtIso',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'topicId',
+          'campusId',
+          'postType',
+          'plannedDate',
+          'status',
+          'captionNotes',
+          'actualPostingDate',
+          'attachmentUrl',
+          'attachmentStoragePath',
+          'attachmentName',
+          'pointsAwarded',
+          'onTimeBonusAwarded',
+          'completedAtIso',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && isValidId(data.topicId)
+        && isValidId(data.campusId)
+        && isValidPostType(data.postType)
+        && isValidDateString(data.plannedDate)
+        && isValidPostStatus(data.status)
+        && data.captionNotes is string && data.captionNotes.size() <= 2000
+        && isValidOptionalDateString(data.actualPostingDate)
+        && isValidHttpsOrEmpty(data.attachmentUrl)
+        && data.attachmentStoragePath is string && data.attachmentStoragePath.size() <= 300
+        && data.attachmentName is string && data.attachmentName.size() <= 160
+        && data.pointsAwarded is int && data.pointsAwarded >= 0 && data.pointsAwarded <= 1000
+        && data.onTimeBonusAwarded is bool
+        && data.completedAtIso is string && data.completedAtIso.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDailyTracking(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'date',
+          'postId',
+          'plannedPostTitle',
+          'campusId',
+          'trackingStatus',
+          'plannedTime',
+          'actualTime',
+          'reason',
+          'customReason',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'date',
+          'postId',
+          'plannedPostTitle',
+          'campusId',
+          'trackingStatus',
+          'plannedTime',
+          'actualTime',
+          'reason',
+          'customReason',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && isValidDateString(data.date)
+        && isValidOptionalId(data.postId)
+        && data.plannedPostTitle is string && data.plannedPostTitle.size() >= 1 && data.plannedPostTitle.size() <= 160
+        && isValidOptionalId(data.campusId)
+        && isValidTrackingStatus(data.trackingStatus)
+        && isValidOptionalTimeString(data.plannedTime)
+        && isValidOptionalTimeString(data.actualTime)
+        && isValidMissReason(data.reason)
+        && data.customReason is string && data.customReason.size() <= 200
+        && data.notes is string && data.notes.size() <= 1500
+        // Mandatory reason enforcement when Not Posted
+        && (
+          data.trackingStatus != 'Not Posted'
+          || (
+            data.reason != ''
+            && (data.reason != 'Other' || data.customReason.size() >= 1)
+          )
+        )
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Admin User Root Profile
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isAuthorizedOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isAuthorizedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isAuthorizedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
+      allow delete: if false;
+
+      // Workspace Settings
+      match /settings/{settingId} {
+        allow get: if isValidId(userId) && isValidId(settingId) && isAuthorizedOwner(userId);
+        allow list: if isAuthorizedOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(settingId)
+          && settingId == 'workspace'
+          && isAuthorizedOwner(userId)
+          && isValidWorkspaceSettings(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidId(settingId)
+          && settingId == 'workspace'
+          && isAuthorizedOwner(userId)
+          && isValidWorkspaceSettings(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'academyName',
+            'tagline',
+            'logoUrl',
+            'logoStoragePath',
+            'logoShape',
+            'themePalette',
+            'surfaceStyle',
+            'statusLabels',
+            'rewardConfig',
+            'seededDefaults',
+            'updatedAt'
+          ]);
+        allow delete: if false;
+      }
+
+      // Campuses
+      match /campuses/{campusId} {
+        allow get: if isValidId(userId) && isValidId(campusId) && isAuthorizedOwner(userId);
+        allow list: if isAuthorizedOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(campusId)
+          && isAuthorizedOwner(userId)
+          && isValidCampus(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidId(campusId)
+          && isAuthorizedOwner(userId)
+          && isValidCampus(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'code', 'location', 'color', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(campusId) && isAuthorizedOwner(userId);
+      }
+
+      // Topics
+      match /topics/{topicId} {
+        allow get: if isValidId(userId) && isValidId(topicId) && isAuthorizedOwner(userId);
+        allow list: if isAuthorizedOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(topicId)
+          && isAuthorizedOwner(userId)
+          && isValidTopic(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidId(topicId)
+          && isAuthorizedOwner(userId)
+          && isValidTopic(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'color', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(topicId) && isAuthorizedOwner(userId);
+      }
+
+      // Content Posts
+      match /posts/{postId} {
+        allow get: if isValidId(userId) && isValidId(postId) && isAuthorizedOwner(userId);
+        allow list: if isAuthorizedOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(postId)
+          && isAuthorizedOwner(userId)
+          && isValidContentPost(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && exists(/databases/$(database)/documents/users/$(userId)/campuses/$(incoming().campusId))
+          && exists(/databases/$(database)/documents/users/$(userId)/topics/$(incoming().topicId));
+        allow update: if isValidId(userId)
+          && isValidId(postId)
+          && isAuthorizedOwner(userId)
+          && isValidContentPost(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId)/campuses/$(incoming().campusId))
+          && exists(/databases/$(database)/documents/users/$(userId)/topics/$(incoming().topicId))
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'actualPostingDate',
+              'pointsAwarded',
+              'onTimeBonusAwarded',
+              'completedAtIso',
+              'updatedAt'
+            ])
+            ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'topicId',
+              'campusId',
+              'postType',
+              'plannedDate',
+              'status',
+              'captionNotes',
+              'actualPostingDate',
+              'attachmentUrl',
+              'attachmentStoragePath',
+              'attachmentName',
+              'pointsAwarded',
+              'onTimeBonusAwarded',
+              'completedAtIso',
+              'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(userId) && isValidId(postId) && isAuthorizedOwner(userId);
+      }
+
+      // Daily Post Tracking
+      match /dailyTracking/{recordId} {
+        allow get: if isValidId(userId) && isValidId(recordId) && isAuthorizedOwner(userId);
+        allow list: if isAuthorizedOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(recordId)
+          && isAuthorizedOwner(userId)
+          && isValidDailyTracking(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidId(recordId)
+          && isAuthorizedOwner(userId)
+          && isValidDailyTracking(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'date',
+            'postId',
+            'plannedPostTitle',
+            'campusId',
+            'trackingStatus',
+            'plannedTime',
+            'actualTime',
+            'reason',
+            'customReason',
+            'notes',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(recordId) && isAuthorizedOwner(userId);
+      }
+    }
+  }
+}
