@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
-import { usePlanner } from '../context/PlannerContext';
-import { ContentPost, PostStatus } from '../types/planner';
+import { ContentPost, WorkflowStatus } from '../types/planner';
 import { formatShortMonthLabel, getMonthKey, parseISODate } from '../utils/dateUtils';
 
 interface MonthlyProgressChartProps {
@@ -12,11 +11,40 @@ interface MonthlyProgressChartProps {
 interface ChartBucket {
   key: string;
   label: string;
-  done: number;
-  planned: number;
-  notProper: number;
+  published: number;
+  readyOrScheduled: number;
+  inProcessOrIdea: number;
+  notReadyOrRescheduled: number;
   total: number;
   completionPct: number;
+}
+
+function summarizeBucket(key: string, label: string, list: ContentPost[]): ChartBucket {
+  const published = list.filter((p) => p.postStatus === WorkflowStatus.Published).length;
+  const readyOrScheduled = list.filter(
+    (p) => p.postStatus === WorkflowStatus.Ready || p.postStatus === WorkflowStatus.Scheduled
+  ).length;
+  const inProcessOrIdea = list.filter(
+    (p) => p.postStatus === WorkflowStatus.InProcess || p.postStatus === WorkflowStatus.Idea
+  ).length;
+  const notReadyOrRescheduled = list.filter(
+    (p) =>
+      p.postStatus === WorkflowStatus.NotReady || p.postStatus === WorkflowStatus.Rescheduled
+  ).length;
+  const total = list.length;
+  const completionPct =
+    total > 0 ? Math.round(((published + readyOrScheduled) / total) * 100) : 0;
+
+  return {
+    key,
+    label,
+    published,
+    readyOrScheduled,
+    inProcessOrIdea,
+    notReadyOrRescheduled,
+    total,
+    completionPct,
+  };
 }
 
 export function MonthlyProgressChart({
@@ -24,8 +52,7 @@ export function MonthlyProgressChart({
   selectedMonthKey,
   activeMonthFallback,
 }: MonthlyProgressChartProps) {
-  const { settings } = usePlanner();
-  const [chartMode, setChartMode] = useState<'monthly' | 'weekly'>('monthly');
+  const [chartMode, setChartMode] = useState<'monthly' | 'weekly'>('weekly');
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
 
   const targetMonthForWeekly =
@@ -37,32 +64,20 @@ export function MonthlyProgressChart({
       posts.forEach((p) => {
         if (p.plannedDate) monthSet.add(getMonthKey(p.plannedDate));
       });
-      const sortedMonths = Array.from(monthSet).sort();
+      const sortedMonths = Array.from(monthSet).sort().slice(-6);
 
       return sortedMonths.map((mk) => {
         const monthPosts = posts.filter((p) => getMonthKey(p.plannedDate) === mk);
-        const done = monthPosts.filter((p) => p.status === PostStatus.PostDone).length;
-        const planned = monthPosts.filter((p) => p.status === PostStatus.Planned).length;
-        const notProper = monthPosts.filter((p) => p.status === PostStatus.NotProper).length;
-        const total = monthPosts.length;
-        return {
-          key: mk,
-          label: formatShortMonthLabel(mk),
-          done,
-          planned,
-          notProper,
-          total,
-          completionPct: total > 0 ? Math.round((done / total) * 100) : 0,
-        };
+        return summarizeBucket(mk, formatShortMonthLabel(mk), monthPosts);
       });
     }
 
     const weekBuckets = [
-      { key: 'w1', label: 'Days 1–7', min: 1, max: 7 },
-      { key: 'w2', label: 'Days 8–14', min: 8, max: 14 },
-      { key: 'w3', label: 'Days 15–21', min: 15, max: 21 },
-      { key: 'w4', label: 'Days 22–28', min: 22, max: 28 },
-      { key: 'w5', label: 'Days 29–31', min: 29, max: 31 },
+      { key: 'w1', label: '1–7', min: 1, max: 7 },
+      { key: 'w2', label: '8–14', min: 8, max: 14 },
+      { key: 'w3', label: '15–21', min: 15, max: 21 },
+      { key: 'w4', label: '22–28', min: 22, max: 28 },
+      { key: 'w5', label: '29–31', min: 29, max: 31 },
     ];
 
     const monthPosts = posts.filter(
@@ -74,19 +89,7 @@ export function MonthlyProgressChart({
         const day = parseISODate(p.plannedDate).getDate();
         return day >= wb.min && day <= wb.max;
       });
-      const done = weekPosts.filter((p) => p.status === PostStatus.PostDone).length;
-      const planned = weekPosts.filter((p) => p.status === PostStatus.Planned).length;
-      const notProper = weekPosts.filter((p) => p.status === PostStatus.NotProper).length;
-      const total = weekPosts.length;
-      return {
-        key: wb.key,
-        label: wb.label,
-        done,
-        planned,
-        notProper,
-        total,
-        completionPct: total > 0 ? Math.round((done / total) * 100) : 0,
-      };
+      return summarizeBucket(wb.key, wb.label, weekPosts);
     });
   }, [posts, chartMode, activeMonthFallback, targetMonthForWeekly]);
 
@@ -111,30 +114,43 @@ export function MonthlyProgressChart({
   const yTicks = [0, Math.round(maxTotal / 2), maxTotal];
 
   return (
-    <section className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 shadow-xs flex flex-col justify-between">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+    <section className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-xs flex flex-col justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3.5">
         <div>
-          <h2 className="font-display text-base font-semibold text-slate-900">
-            Monthly Progress Overview
+          <h2 className="font-display text-sm sm:text-base font-semibold text-slate-900">
+            Schedule Readiness Progress
           </h2>
-          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+          <p className="text-xs text-slate-500">
             {chartMode === 'monthly'
-              ? 'Post status distribution across planned months'
+              ? 'Workflow pipeline across recent months'
               : `Weekly breakdown for ${formatShortMonthLabel(targetMonthForWeekly)}`}
           </p>
         </div>
 
         <div
           role="tablist"
-          aria-label="Chart granularity"
-          className="inline-flex items-center p-1 bg-slate-100 rounded-lg self-start sm:self-auto"
+          aria-label="Chart view"
+          className="inline-flex items-center p-0.5 bg-slate-100 rounded-lg self-start sm:self-auto"
         >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={chartMode === 'weekly'}
+            onClick={() => setChartMode('weekly')}
+            className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+              chartMode === 'weekly'
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            This Month Weeks
+          </button>
           <button
             type="button"
             role="tab"
             aria-selected={chartMode === 'monthly'}
             onClick={() => setChartMode('monthly')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+            className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
               chartMode === 'monthly'
                 ? 'bg-white text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -142,54 +158,37 @@ export function MonthlyProgressChart({
           >
             By Month
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={chartMode === 'weekly'}
-            onClick={() => setChartMode('weekly')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-              chartMode === 'weekly'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Weekly Breakdown
-          </button>
         </div>
       </div>
 
-      {/* Legend + Active Period Summary Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-4 border-b border-slate-100">
-        <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-xs bg-emerald-600" aria-hidden="true" />
-            <span>{settings.statusLabels.PostDone}</span>
+      {/* Compact Legend */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100 text-[11px]">
+        <div className="flex flex-wrap items-center gap-3 text-slate-600">
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2 h-2 rounded-xs bg-emerald-600" aria-hidden="true" />
+            <span>Published</span>
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-xs bg-sky-500" aria-hidden="true" />
-            <span>{settings.statusLabels.Planned}</span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2 h-2 rounded-xs bg-sky-500" aria-hidden="true" />
+            <span>Ready / Sched.</span>
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-xs bg-rose-500" aria-hidden="true" />
-            <span>{settings.statusLabels.NotProper}</span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2 h-2 rounded-xs bg-amber-500" aria-hidden="true" />
+            <span>Process / Idea</span>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2 h-2 rounded-xs bg-rose-500" aria-hidden="true" />
+            <span>Not Ready</span>
           </span>
         </div>
 
         {activeBucket && (
-          <div className="text-xs text-slate-600 tabular-nums flex items-center gap-2">
+          <div className="text-slate-600 tabular-nums flex items-center gap-1.5">
             <span className="font-semibold text-slate-900">{activeBucket.label}:</span>
-            <span>{activeBucket.done} done</span>
-            <span aria-hidden="true" className="text-slate-300">
-              ·
-            </span>
-            <span>{activeBucket.planned} pending</span>
-            <span aria-hidden="true" className="text-slate-300">
-              ·
-            </span>
-            <span className="text-rose-700">{activeBucket.notProper} flagged</span>
-            <span aria-hidden="true" className="text-slate-300">
-              ·
-            </span>
+            <span>{activeBucket.published} pub</span>
+            <span>·</span>
+            <span>{activeBucket.readyOrScheduled} ready</span>
+            <span>·</span>
             <span className="font-mono font-semibold text-emerald-700">
               {activeBucket.completionPct}%
             </span>
@@ -197,9 +196,9 @@ export function MonthlyProgressChart({
         )}
       </div>
 
-      {/* Responsive Stacked Bar Chart */}
-      <div className="relative h-56 flex items-end gap-2 sm:gap-4 pt-4">
-        <div className="flex flex-col justify-between h-44 pr-2 text-[11px] font-mono tabular-nums text-slate-400 select-none shrink-0">
+      {/* Compact Stacked Bar Chart */}
+      <div className="relative h-44 flex items-end gap-2 sm:gap-3 pt-2">
+        <div className="flex flex-col justify-between h-36 pr-1.5 text-[10px] font-mono tabular-nums text-slate-400 select-none shrink-0">
           {yTicks
             .slice()
             .reverse()
@@ -210,7 +209,7 @@ export function MonthlyProgressChart({
             ))}
         </div>
 
-        <div className="relative flex-1 h-44 flex items-end justify-around gap-2 sm:gap-4 border-b border-slate-200">
+        <div className="relative flex-1 h-36 flex items-end justify-around gap-2 sm:gap-3 border-b border-slate-200">
           <div className="pointer-events-none absolute inset-0 flex flex-col justify-between">
             <div className="border-t border-dashed border-slate-100 w-full" />
             <div className="border-t border-dashed border-slate-100 w-full" />
@@ -218,9 +217,10 @@ export function MonthlyProgressChart({
           </div>
 
           {buckets.map((bucket) => {
-            const donePct = (bucket.done / maxTotal) * 100;
-            const plannedPct = (bucket.planned / maxTotal) * 100;
-            const notProperPct = (bucket.notProper / maxTotal) * 100;
+            const pubPct = (bucket.published / maxTotal) * 100;
+            const readyPct = (bucket.readyOrScheduled / maxTotal) * 100;
+            const procPct = (bucket.inProcessOrIdea / maxTotal) * 100;
+            const notReadyPct = (bucket.notReadyOrRescheduled / maxTotal) * 100;
             const isHighlighted = activeBucket?.key === bucket.key;
 
             return (
@@ -230,11 +230,11 @@ export function MonthlyProgressChart({
                 onMouseEnter={() => setHoveredKey(bucket.key)}
                 onFocus={() => setHoveredKey(bucket.key)}
                 onMouseLeave={() => setHoveredKey(null)}
-                className="group relative flex-1 max-w-[72px] h-full flex flex-col justify-end items-center focus:outline-none"
-                aria-label={`${bucket.label}: ${bucket.done} done, ${bucket.planned} planned, ${bucket.notProper} not proper`}
+                className="group relative flex-1 max-w-[64px] h-full flex flex-col justify-end items-center focus:outline-none"
+                aria-label={`${bucket.label}: ${bucket.published} published, ${bucket.readyOrScheduled} ready`}
               >
                 <span
-                  className={`mb-1.5 text-[11px] font-mono tabular-nums transition-colors ${
+                  className={`mb-1 text-[10px] font-mono tabular-nums ${
                     isHighlighted ? 'text-slate-900 font-semibold' : 'text-slate-500'
                   }`}
                 >
@@ -242,31 +242,37 @@ export function MonthlyProgressChart({
                 </span>
 
                 <div
-                  className={`w-full max-w-[38px] rounded-t-md overflow-hidden flex flex-col-reverse transition-opacity ${
-                    isHighlighted ? 'ring-2 ring-emerald-700/25' : 'opacity-90 group-hover:opacity-100'
+                  className={`w-full max-w-[30px] rounded-t-md overflow-hidden flex flex-col-reverse transition-opacity ${
+                    isHighlighted ? 'ring-2 ring-emerald-700/20' : 'opacity-90 group-hover:opacity-100'
                   }`}
-                  style={{ height: 'calc(100% - 22px)' }}
+                  style={{ height: 'calc(100% - 18px)' }}
                 >
                   {bucket.total === 0 ? (
                     <div className="w-full h-1 bg-slate-100 rounded-t-sm" />
                   ) : (
                     <>
-                      {bucket.done > 0 && (
+                      {bucket.published > 0 && (
                         <div
-                          className="w-full bg-gradient-to-t from-emerald-600 to-teal-500 transition-all duration-300"
-                          style={{ height: `${donePct}%` }}
+                          className="w-full bg-emerald-600 transition-all duration-300"
+                          style={{ height: `${pubPct}%` }}
                         />
                       )}
-                      {bucket.planned > 0 && (
+                      {bucket.readyOrScheduled > 0 && (
                         <div
-                          className="w-full bg-gradient-to-t from-sky-600 to-blue-400 transition-all duration-300"
-                          style={{ height: `${plannedPct}%` }}
+                          className="w-full bg-sky-500 transition-all duration-300"
+                          style={{ height: `${readyPct}%` }}
                         />
                       )}
-                      {bucket.notProper > 0 && (
+                      {bucket.inProcessOrIdea > 0 && (
                         <div
-                          className="w-full bg-gradient-to-t from-rose-600 to-pink-500 transition-all duration-300"
-                          style={{ height: `${notProperPct}%` }}
+                          className="w-full bg-amber-500 transition-all duration-300"
+                          style={{ height: `${procPct}%` }}
+                        />
+                      )}
+                      {bucket.notReadyOrRescheduled > 0 && (
+                        <div
+                          className="w-full bg-rose-500 transition-all duration-300"
+                          style={{ height: `${notReadyPct}%` }}
                         />
                       )}
                     </>
@@ -279,12 +285,12 @@ export function MonthlyProgressChart({
       </div>
 
       {/* X-Axis Labels */}
-      <div className="flex items-center gap-2 sm:gap-4 mt-2.5 pl-6">
-        <div className="flex-1 flex justify-around gap-2 sm:gap-4">
+      <div className="flex items-center gap-2 sm:gap-3 mt-2 pl-5">
+        <div className="flex-1 flex justify-around gap-2 sm:gap-3">
           {buckets.map((bucket) => (
             <div
               key={bucket.key}
-              className={`flex-1 max-w-[72px] text-center text-xs truncate ${
+              className={`flex-1 max-w-[64px] text-center text-[11px] truncate ${
                 activeBucket?.key === bucket.key
                   ? 'font-semibold text-slate-900'
                   : 'text-slate-500'

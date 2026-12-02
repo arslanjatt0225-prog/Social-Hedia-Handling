@@ -1,21 +1,21 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useMemo } from 'react';
 import { usePlanner } from '../context/PlannerContext';
-import { ContentPost, PostStatus } from '../types/planner';
+import { ContentPost, WorkflowStatus } from '../types/planner';
 import {
   formatMonthLabel,
   getCalendarDays,
   getTodayISO,
   shiftMonthKey,
 } from '../utils/dateUtils';
-import { STATUS_STYLES } from '../utils/statusStyles';
+import { formatTime12h } from '../utils/reminderEngine';
+import { isReadyOrCompleted, WORKFLOW_STATUS_STYLES } from '../utils/statusStyles';
 import { THEME_PALETTES } from '../utils/themePalettes';
 
 interface MonthlyCalendarProps {
   monthKey: string;
   selectedDate: string;
   posts: ContentPost[];
-  topicNameById: (id: string) => string;
   onChangeMonth: (nextMonthKey: string) => void;
   onSelectDate: (dateKey: string) => void;
 }
@@ -26,7 +26,6 @@ export function MonthlyCalendar({
   monthKey,
   selectedDate,
   posts,
-  topicNameById,
   onChangeMonth,
   onSelectDate,
 }: MonthlyCalendarProps) {
@@ -53,8 +52,8 @@ export function MonthlyCalendar({
 
   return (
     <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
-      <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
-        <h3 className="font-display text-base font-semibold text-slate-900 truncate">
+      <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2">
+        <h3 className="font-display text-sm sm:text-base font-semibold text-slate-900 truncate">
           {formatMonthLabel(monthKey)}
         </h3>
 
@@ -62,7 +61,7 @@ export function MonthlyCalendar({
           <button
             type="button"
             onClick={handleJumpToday}
-            className="px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-md transition-colors min-h-[34px] whitespace-nowrap"
+            className="px-2.5 py-1 text-xs font-medium text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-md transition-colors h-8 whitespace-nowrap"
           >
             Today
           </button>
@@ -70,7 +69,7 @@ export function MonthlyCalendar({
             type="button"
             onClick={() => onChangeMonth(shiftMonthKey(monthKey, -1))}
             aria-label="Previous month"
-            className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors"
+            className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -78,7 +77,7 @@ export function MonthlyCalendar({
             type="button"
             onClick={() => onChangeMonth(shiftMonthKey(monthKey, 1))}
             aria-label="Next month"
-            className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors"
+            className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -89,7 +88,7 @@ export function MonthlyCalendar({
         {WEEKDAYS.map((day) => (
           <div
             key={day}
-            className="py-2 text-center text-[11px] font-semibold text-slate-500 tracking-wide"
+            className="py-1.5 text-center text-[11px] font-semibold text-slate-500 tracking-wide"
           >
             {day}
           </div>
@@ -102,9 +101,14 @@ export function MonthlyCalendar({
           const isSelected = cell.dateKey === selectedDate;
           const isToday = cell.dateKey === todayISO;
 
-          const doneCount = dayPosts.filter((p) => p.status === PostStatus.PostDone).length;
-          const plannedCount = dayPosts.filter((p) => p.status === PostStatus.Planned).length;
-          const notProperCount = dayPosts.filter((p) => p.status === PostStatus.NotProper).length;
+          const publishedCount = dayPosts.filter(
+            (p) => p.postStatus === WorkflowStatus.Published
+          ).length;
+          const readyCount = dayPosts.filter(
+            (p) =>
+              p.postStatus === WorkflowStatus.Ready || p.postStatus === WorkflowStatus.Scheduled
+          ).length;
+          const attentionCount = dayPosts.filter((p) => !isReadyOrCompleted(p.postStatus)).length;
 
           return (
             <button
@@ -118,7 +122,7 @@ export function MonthlyCalendar({
               }}
               aria-label={`${cell.dateKey}, ${dayPosts.length} planned posts`}
               aria-pressed={isSelected}
-              className={`group relative min-h-[58px] sm:min-h-[84px] p-1.5 sm:p-2 text-left flex flex-col justify-between transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-700 ${
+              className={`group relative min-h-[52px] sm:min-h-[76px] p-1 sm:p-1.5 text-left flex flex-col justify-between transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-700 ${
                 isSelected
                   ? palette.selectedCellClass
                   : cell.inCurrentMonth
@@ -128,7 +132,7 @@ export function MonthlyCalendar({
             >
               <div className="flex items-center justify-between gap-1 w-full">
                 <span
-                  className={`inline-flex items-center justify-center w-6 h-6 rounded-md text-xs font-mono tabular-nums ${
+                  className={`inline-flex items-center justify-center w-5 h-5 sm:w-6 sm:h-6 rounded-md text-[11px] sm:text-xs font-mono tabular-nums ${
                     isToday
                       ? `${palette.todayBadgeClass} font-semibold`
                       : isSelected
@@ -149,34 +153,34 @@ export function MonthlyCalendar({
               </div>
 
               {dayPosts.length > 0 && (
-                <div className="flex sm:hidden items-center gap-1 mt-1">
-                  {doneCount > 0 && (
+                <div className="flex sm:hidden items-center gap-0.5 mt-1">
+                  {publishedCount > 0 && (
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" aria-hidden="true" />
                   )}
-                  {plannedCount > 0 && (
+                  {readyCount > 0 && (
                     <span className="w-1.5 h-1.5 rounded-full bg-sky-500" aria-hidden="true" />
                   )}
-                  {notProperCount > 0 && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500" aria-hidden="true" />
+                  {attentionCount > 0 && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500" aria-hidden="true" />
                   )}
                 </div>
               )}
 
               {dayPosts.length > 0 && (
-                <div className="hidden sm:flex flex-col gap-1 mt-1.5 w-full overflow-hidden">
+                <div className="hidden sm:flex flex-col gap-0.5 mt-1 w-full overflow-hidden">
                   {dayPosts.slice(0, 2).map((post) => {
-                    const style = STATUS_STYLES[post.status];
+                    const style = WORKFLOW_STATUS_STYLES[post.postStatus];
                     return (
                       <div
                         key={post.id}
-                        className={`flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] leading-tight truncate border ${style.surfaceClass} ${style.borderClass} ${style.textClass}`}
+                        className={`flex items-center gap-1 px-1 py-0.5 rounded text-[10px] leading-tight truncate border ${style.surfaceClass} ${style.borderClass} ${style.textClass}`}
                       >
                         <span
                           className={`w-1.5 h-1.5 rounded-full shrink-0 ${style.dotColorClass}`}
                           aria-hidden="true"
                         />
                         <span className="truncate font-medium">
-                          {topicNameById(post.topicId)}
+                          {formatTime12h(post.plannedTime).replace(':00 ', '')} · {post.title}
                         </span>
                       </div>
                     );
@@ -193,24 +197,26 @@ export function MonthlyCalendar({
         })}
       </div>
 
-      <div className="px-4 sm:px-5 py-2.5 bg-slate-50/70 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-        <div className="flex flex-wrap items-center gap-4">
-          <span className="inline-flex items-center gap-1.5">
+      <div className="px-4 py-2 bg-slate-50/70 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="inline-flex items-center gap-1">
             <span className="w-2 h-2 rounded-full bg-emerald-600" aria-hidden="true" />
-            <span>{settings.statusLabels.PostDone}</span>
+            <span>Published</span>
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-sky-500" aria-hidden="true" />
-            <span>{settings.statusLabels.Planned}</span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full bg-teal-600" aria-hidden="true" />
+            <span>Ready / Scheduled</span>
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-rose-500" aria-hidden="true" />
-            <span>{settings.statusLabels.NotProper}</span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full bg-amber-500" aria-hidden="true" />
+            <span>In Process / Idea</span>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full bg-rose-600" aria-hidden="true" />
+            <span>Not Ready</span>
           </span>
         </div>
-        <span className="text-[11px] text-slate-500">
-          Select any date to view or schedule posts for that day
-        </span>
+        <span className="text-slate-500">Tap any date to inspect or schedule</span>
       </div>
     </div>
   );

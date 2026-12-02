@@ -1,4 +1,4 @@
-import { ContentPost, PostStatus, RewardConfig } from '../types/planner';
+import { ContentPost, RewardConfig, WorkflowStatus } from '../types/planner';
 import { formatDateKey, getTodayISO, getWeekBoundsISO, parseISODate } from './dateUtils';
 
 export interface RewardLevel {
@@ -99,7 +99,6 @@ function computeStreaks(doneDateKeys: Set<string>, todayISO: string): {
     return { currentStreak: 0, bestStreak: 0 };
   }
 
-  // Current streak: count backwards from today (or yesterday if nothing done today yet)
   const todayDate = parseISODate(todayISO);
   const yesterdayISO = formatDateKey(
     new Date(todayDate.getFullYear(), todayDate.getMonth(), todayDate.getDate() - 1)
@@ -128,7 +127,6 @@ function computeStreaks(doneDateKeys: Set<string>, todayISO: string): {
     }
   }
 
-  // Best streak across sorted unique dates
   const sortedDates = Array.from(doneDateKeys).sort();
   let bestStreak = 1;
   let run = 1;
@@ -157,7 +155,7 @@ export function computeRewardsSummary(
   const todayISO = getTodayISO();
   const weekBounds = getWeekBoundsISO(todayISO);
 
-  const donePosts = posts.filter((p) => p.status === PostStatus.PostDone);
+  const donePosts = posts.filter((p) => p.postStatus === WorkflowStatus.Published);
   const totalDoneCount = donePosts.length;
   const totalPoints = donePosts.reduce((sum, p) => sum + (p.pointsAwarded || 0), 0);
   const onTimeDoneCount = donePosts.filter((p) => p.onTimeBonusAwarded).length;
@@ -189,8 +187,8 @@ export function computeRewardsSummary(
   const badges: RewardBadge[] = [
     {
       id: 'first_task',
-      title: 'First Task Completed',
-      description: 'Publish your very first planned post.',
+      title: 'First Post Published',
+      description: 'Publish your very first scheduled post.',
       unlocked: totalDoneCount >= 1,
       progressCurrent: Math.min(1, totalDoneCount),
       progressTarget: 1,
@@ -199,7 +197,7 @@ export function computeRewardsSummary(
     {
       id: 'consistency_star',
       title: 'Consistency Star',
-      description: `Maintain a ${streakTarget}-day posting streak.`,
+      description: `Maintain a ${streakTarget}-day publishing streak.`,
       unlocked: bestStreak >= streakTarget,
       progressCurrent: Math.min(streakTarget, bestStreak),
       progressTarget: streakTarget,
@@ -208,7 +206,7 @@ export function computeRewardsSummary(
     {
       id: 'weekly_champion',
       title: 'Weekly Champion',
-      description: `Complete ${weeklyTarget} posts within a single week.`,
+      description: `Publish ${weeklyTarget} posts within a single week.`,
       unlocked: weeklyDoneCount >= weeklyTarget,
       progressCurrent: Math.min(weeklyTarget, weeklyDoneCount),
       progressTarget: weeklyTarget,
@@ -217,7 +215,7 @@ export function computeRewardsSummary(
     {
       id: 'on_time_ace',
       title: 'Punctual Publisher',
-      description: 'Complete 5 posts on or before their planned date.',
+      description: 'Publish 5 posts on or before their planned date.',
       unlocked: onTimeDoneCount >= 5,
       progressCurrent: Math.min(5, onTimeDoneCount),
       progressTarget: 5,
@@ -235,7 +233,7 @@ export function computeRewardsSummary(
     {
       id: 'content_master',
       title: 'Content Master',
-      description: 'Complete 20 total posts or earn 500 points.',
+      description: 'Publish 20 total posts or earn 500 points.',
       unlocked: totalDoneCount >= 20 || totalPoints >= 500,
       progressCurrent: Math.min(20, totalDoneCount),
       progressTarget: 20,
@@ -246,20 +244,20 @@ export function computeRewardsSummary(
   const unlockedBadgeCount = badges.filter((b) => b.unlocked).length;
 
   let encouragementMessage =
-    'Plan your academy schedule and mark your first post done to unlock your first badge.';
+    'Plan your monthly schedule and mark your first post Published to earn points.';
   if (totalDoneCount >= 1 && dailyDoneCount >= dailyTarget) {
     encouragementMessage =
-      'Daily target achieved! Your steady publishing keeps every campus community informed.';
+      'Daily target achieved! Steady publishing keeps every campus community informed.';
   } else if (currentStreak >= streakTarget) {
-    encouragementMessage = `${currentStreak}-day posting streak active! Momentum is building across the academy.`;
+    encouragementMessage = `${currentStreak}-day publishing streak active across the academy!`;
   } else if (weeklyDoneCount > 0 && weeklyDoneCount < weeklyTarget) {
     const remaining = weeklyTarget - weeklyDoneCount;
     encouragementMessage = `${remaining} more ${
       remaining === 1 ? 'post' : 'posts'
-    } this week to earn the Weekly Champion badge.`;
+    } this week to unlock Weekly Champion.`;
   } else if (totalDoneCount >= 1) {
     encouragementMessage =
-      'Great start! Complete posts on or before their planned date to earn on-time bonus points.';
+      'Publish posts on or before their planned date to earn on-time bonus points.';
   }
 
   return {

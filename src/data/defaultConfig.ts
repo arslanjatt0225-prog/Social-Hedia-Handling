@@ -1,23 +1,19 @@
 import {
   Campus,
+  CreativeMediaType,
   ItemColor,
-  PostStatus,
   PostType,
   PublicBrandingCache,
+  ReminderSettings,
   RewardConfig,
-  StatusLabels,
   Topic,
+  WorkflowStatus,
   WorkspaceSettings,
 } from '../types/planner';
+import { WORKSPACE_ID } from '../utils/authConfig';
 import { formatDateKey, getTodayISO, parseISODate } from '../utils/dateUtils';
 
-export const PUBLIC_BRANDING_STORAGE_KEY = 'almiftah_public_branding_v1';
-
-export const DEFAULT_STATUS_LABELS: StatusLabels = {
-  Planned: 'Planned',
-  PostDone: 'Post Done',
-  NotProper: 'Not Proper',
-};
+export const PUBLIC_BRANDING_STORAGE_KEY = 'almiftah_public_branding_v2';
 
 export const DEFAULT_REWARD_CONFIG: RewardConfig = {
   pointsPerCompletion: 20,
@@ -27,9 +23,17 @@ export const DEFAULT_REWARD_CONFIG: RewardConfig = {
   weeklyTarget: 7,
 };
 
-export function createDefaultSettings(ownerId: string): WorkspaceSettings {
+export const DEFAULT_REMINDER_SETTINGS: ReminderSettings = {
+  enabled: true,
+  intervalHours: 2,
+  quietHoursStart: '22:00',
+  quietHoursEnd: '07:00',
+  browserNotifications: true,
+};
+
+export function createDefaultSettings(workspaceId: string = WORKSPACE_ID): WorkspaceSettings {
   return {
-    ownerId,
+    workspaceId,
     academyName: 'Al Miftah Academy',
     tagline: 'Social Media Content Planner',
     logoUrl: '',
@@ -37,8 +41,8 @@ export function createDefaultSettings(ownerId: string): WorkspaceSettings {
     logoShape: 'circle',
     themePalette: 'emerald',
     surfaceStyle: 'vibrant',
-    statusLabels: { ...DEFAULT_STATUS_LABELS },
     rewardConfig: { ...DEFAULT_REWARD_CONFIG },
+    reminderSettings: { ...DEFAULT_REMINDER_SETTINGS },
     seededDefaults: true,
   };
 }
@@ -83,7 +87,7 @@ export function savePublicBrandingCache(settings: WorkspaceSettings): void {
   }
 }
 
-export const STARTER_CAMPUSES: Array<Omit<Campus, 'ownerId'>> = [
+export const STARTER_CAMPUSES: Array<Omit<Campus, 'workspaceId'>> = [
   { id: 'campus_main', name: 'Main Campus', code: 'MC-01', location: 'Central Avenue Wing', color: 'emerald' },
   { id: 'campus_boys', name: 'Boys Wing', code: 'BW-02', location: 'North Academic Block', color: 'sky' },
   { id: 'campus_girls', name: 'Girls Wing', code: 'GW-03', location: 'South Courtyard Block', color: 'violet' },
@@ -91,7 +95,7 @@ export const STARTER_CAMPUSES: Array<Omit<Campus, 'ownerId'>> = [
   { id: 'campus_online', name: 'Online Academy', code: 'OA-05', location: 'Digital Learning Hub', color: 'teal' },
 ];
 
-export const STARTER_TOPICS: Array<Omit<Topic, 'ownerId'>> = [
+export const STARTER_TOPICS: Array<Omit<Topic, 'workspaceId'>> = [
   { id: 'topic_admissions', name: 'Admissions & Enrollment', category: 'Admissions', color: 'emerald' },
   { id: 'topic_quran', name: 'Quran & Tajweed', category: 'Academic', color: 'teal' },
   { id: 'topic_achievements', name: 'Student Achievements', category: 'Community', color: 'amber' },
@@ -102,23 +106,43 @@ export const STARTER_TOPICS: Array<Omit<Topic, 'ownerId'>> = [
   { id: 'topic_exams', name: 'Term Assessments', category: 'Academic', color: 'amber' },
 ];
 
-export function buildStarterSchedulePosts(
-  ownerId: string,
-  campuses: Campus[],
-  topics: Topic[]
-): Array<{
-  ownerId: string;
+export interface StarterPostSeed {
+  workspaceId: string;
+  createdBy: string;
   topicId: string;
+  title: string;
   campusId: string;
   postType: PostType;
   plannedDate: string;
-  status: PostStatus;
+  plannedTime: string;
+  postStatus: WorkflowStatus;
   captionNotes: string;
   actualPostingDate: string;
+  postCreativeUrl: string;
+  postCreativeStoragePath: string;
+  postCreativeName: string;
+  postCreativeType: CreativeMediaType;
+  storyTitle: string;
+  storyStatus: WorkflowStatus;
+  storyPlannedDate: string;
+  storyPlannedTime: string;
+  storyCaptionNotes: string;
+  storyCreativeUrl: string;
+  storyCreativeStoragePath: string;
+  storyCreativeName: string;
+  storyCreativeType: CreativeMediaType;
+  rescheduleCount: number;
   pointsAwarded: number;
   onTimeBonusAwarded: boolean;
   completedAtIso: string;
-}> {
+}
+
+export function buildStarterSchedulePosts(
+  createdBy: string,
+  campuses: Campus[],
+  topics: Topic[],
+  workspaceId: string = WORKSPACE_ID
+): StarterPostSeed[] {
   const today = parseISODate(getTodayISO());
   const addDays = (delta: number) =>
     formatDateKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() + delta));
@@ -128,55 +152,125 @@ export function buildStarterSchedulePosts(
 
   if (!c(0) || !t(0)) return [];
 
+  const todayISO = addDays(0);
+
   return [
     {
-      ownerId,
+      workspaceId,
+      createdBy,
       topicId: t(0),
+      title: 'Spring Intake Campus Tour Reel',
       campusId: c(0),
       postType: PostType.Reel,
-      plannedDate: addDays(0),
-      status: PostStatus.Planned,
-      captionNotes: 'Campus walkthrough highlight reel for upcoming admissions intake.',
+      plannedDate: todayISO,
+      plannedTime: '14:00',
+      postStatus: WorkflowStatus.InProcess,
+      captionNotes: 'Walkthrough reel highlighting classrooms, library, and admissions desk hours.',
       actualPostingDate: '',
+      postCreativeUrl: '',
+      postCreativeStoragePath: '',
+      postCreativeName: '',
+      postCreativeType: '',
+      storyTitle: 'Admissions Q&A Countdown Story',
+      storyStatus: WorkflowStatus.NotReady,
+      storyPlannedDate: todayISO,
+      storyPlannedTime: '15:00',
+      storyCaptionNotes: 'Quick vertical clip with admissions link sticker.',
+      storyCreativeUrl: '',
+      storyCreativeStoragePath: '',
+      storyCreativeName: '',
+      storyCreativeType: '',
+      rescheduleCount: 0,
       pointsAwarded: 0,
       onTimeBonusAwarded: false,
       completedAtIso: '',
     },
     {
-      ownerId,
+      workspaceId,
+      createdBy,
       topicId: t(1),
+      title: 'Morning Hifz & Tajweed Circle Highlights',
       campusId: c(3),
       postType: PostType.Carousel,
       plannedDate: addDays(1),
-      status: PostStatus.Planned,
-      captionNotes: 'Tajweed reflection slides featuring morning Hifz circle milestones.',
+      plannedTime: '11:00',
+      postStatus: WorkflowStatus.Ready,
+      captionNotes: '4-slide carousel sharing weekly memorization milestones.',
       actualPostingDate: '',
+      postCreativeUrl: '',
+      postCreativeStoragePath: '',
+      postCreativeName: '',
+      postCreativeType: '',
+      storyTitle: 'Hifz Student Recitation Snippet',
+      storyStatus: WorkflowStatus.Ready,
+      storyPlannedDate: addDays(1),
+      storyPlannedTime: '12:00',
+      storyCaptionNotes: '15-second recitation preview for Stories.',
+      storyCreativeUrl: '',
+      storyCreativeStoragePath: '',
+      storyCreativeName: '',
+      storyCreativeType: '',
+      rescheduleCount: 0,
       pointsAwarded: 0,
       onTimeBonusAwarded: false,
       completedAtIso: '',
     },
     {
-      ownerId,
+      workspaceId,
+      createdBy,
       topicId: t(3),
+      title: 'Weekly Jumuah Reflection Graphic',
       campusId: c(4),
       postType: PostType.StaticGraphic,
       plannedDate: addDays(2),
-      status: PostStatus.Planned,
-      captionNotes: 'Weekly Jumuah reflection artwork with academy schedule.',
+      plannedTime: '09:30',
+      postStatus: WorkflowStatus.Scheduled,
+      captionNotes: 'Friday reminder card with academy prayer timings.',
       actualPostingDate: '',
+      postCreativeUrl: '',
+      postCreativeStoragePath: '',
+      postCreativeName: '',
+      postCreativeType: '',
+      storyTitle: 'Jumuah Mubarak Story Card',
+      storyStatus: WorkflowStatus.InProcess,
+      storyPlannedDate: addDays(2),
+      storyPlannedTime: '10:00',
+      storyCaptionNotes: 'Matching 9:16 vertical reminder card.',
+      storyCreativeUrl: '',
+      storyCreativeStoragePath: '',
+      storyCreativeName: '',
+      storyCreativeType: '',
+      rescheduleCount: 0,
       pointsAwarded: 0,
       onTimeBonusAwarded: false,
       completedAtIso: '',
     },
     {
-      ownerId,
+      workspaceId,
+      createdBy,
       topicId: t(2),
+      title: 'Term Honor Roll & Certificate Ceremony',
       campusId: c(1),
       postType: PostType.PhotoPost,
       plannedDate: addDays(4),
-      status: PostStatus.Planned,
-      captionNotes: 'Student debate and academic merit certificate showcase.',
+      plannedTime: '16:00',
+      postStatus: WorkflowStatus.Idea,
+      captionNotes: 'Group photo carousel honoring top achievers across grades.',
       actualPostingDate: '',
+      postCreativeUrl: '',
+      postCreativeStoragePath: '',
+      postCreativeName: '',
+      postCreativeType: '',
+      storyTitle: 'Behind-the-Scenes Award Clips',
+      storyStatus: WorkflowStatus.Idea,
+      storyPlannedDate: addDays(4),
+      storyPlannedTime: '17:00',
+      storyCaptionNotes: 'Short congratulatory Story frames.',
+      storyCreativeUrl: '',
+      storyCreativeStoragePath: '',
+      storyCreativeName: '',
+      storyCreativeType: '',
+      rescheduleCount: 0,
       pointsAwarded: 0,
       onTimeBonusAwarded: false,
       completedAtIso: '',

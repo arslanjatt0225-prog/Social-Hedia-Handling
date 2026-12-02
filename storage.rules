@@ -1,27 +1,30 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    function isAuthorizedAdmin(userId) {
+    function isVerifiedMember() {
       return request.auth != null
-        && request.auth.uid == userId
-        && request.auth.token.email_verified == true
-        && request.auth.token.email == 'arslanjatt0225@gmail.com';
+        && request.auth.token.email_verified == true;
     }
 
-    match /logos/{userId}/{fileName} {
-      allow read: if isAuthorizedAdmin(userId);
-      allow write: if isAuthorizedAdmin(userId)
+    match /logos/{workspaceId}/{fileName} {
+      allow read: if isVerifiedMember();
+      allow write: if isVerifiedMember()
+        && workspaceId == 'almiftah'
         && request.resource.size < 2 * 1024 * 1024
         && request.resource.contentType.matches('image/.*');
-      allow delete: if isAuthorizedAdmin(userId);
+      allow delete: if isVerifiedMember() && workspaceId == 'almiftah';
     }
 
-    match /attachments/{userId}/{fileName} {
-      allow read: if isAuthorizedAdmin(userId);
-      allow write: if isAuthorizedAdmin(userId)
-        && request.resource.size < 5 * 1024 * 1024
-        && request.resource.contentType.matches('image/.*');
-      allow delete: if isAuthorizedAdmin(userId);
+    match /creatives/{workspaceId}/{fileName} {
+      allow read: if isVerifiedMember();
+      allow write: if isVerifiedMember()
+        && workspaceId == 'almiftah'
+        && request.resource.size < 25 * 1024 * 1024
+        && (
+          request.resource.contentType.matches('image/.*')
+          || request.resource.contentType.matches('video/.*')
+        );
+      allow delete: if isVerifiedMember() && workspaceId == 'almiftah';
     }
 
     match /{allPaths=**} {

@@ -1,22 +1,27 @@
-# Firestore Security Specification
+# Security Specification — Al Miftah Academy Social Media Content Planner
 
-## Data Invariants
-1. Every document in `/users/{userId}` and its subcollections (`settings`, `campuses`, `topics`, `posts`) belongs strictly to `userId` (`request.auth.uid == userId`) with `email_verified == true`.
-2. `UserProfile` (`uid`), `WorkspaceSettings`, `Campus`, `Topic`, and `ContentPost` (`ownerId`, `createdAt`) are immutable once created.
-3. All `createdAt` and `updatedAt` timestamps must match `request.time`.
-4. Every `ContentPost` created must reference an existing `Campus` and `Topic` under the same `userId` (`exists()`), and validate `plannedDate` (`YYYY-MM-DD`), `status`, `postType`, and `pointsAwarded` (`0 <= pointsAwarded <= 1000`).
-5. No blanket unauthenticated reads, no cross-user list queries, and no extra shadow fields allowed (`hasOnly`).
+## 1. Data Invariants
+1. **Default-Deny Catch-All**: Every path not explicitly matched is denied (`allow read, write: if false;`).
+2. **Verified Email Requirement**: All authenticated reads and writes require `request.auth != null && request.auth.token.email_verified == true`.
+3. **No Self-Assigned Roles or Approval**: Only bootstrap admins (`arslanjatt@gmail.com` and `arslanjatt0225@gmail.com` with verified email) can create an `admin` / `approved` user record for themselves. All other new accounts MUST create with `role: 'user'`, `approvalStatus: 'pending'`, `permissions: { canCreateEditPosts: false, canDeletePosts: false, canManageSettings: false }`, and empty review fields.
+4. **Pending / Rejected / Disabled Isolation**: Unapproved (`pending`, `rejected`, `disabled`) users cannot read, list, create, update, or delete any document under `/workspaces/{workspaceId}/...` or list `/users`.
+5. **Permission Enforcement**:
+   - Approved `Viewer` users (`canCreateEditPosts: false`) can read workspace data only; writes are rejected by Firestore rules.
+   - Approved `Editor` users (`canCreateEditPosts: true`) can create/update posts and reminder logs, and delete posts only if `canDeletePosts == true`.
+   - Only `isAdmin()` can approve/reject/disable/delete users or change user roles and permissions.
+6. **Immutability & Timestamps**: `uid`, `workspaceId`, `createdBy`, and `createdAt` cannot be modified after creation; `createdAt` and `updatedAt` must equal `request.time`.
+7. **Strict Schema & Bounds**: Every document enforces `hasAll` and `hasOnly` key checks, string `.size()` bounds, enum allowlists (`WorkflowStatus`, `PostType`, `approvalStatus`), and regex ID validation (`^[a-zA-Z0-9_\\-]+$`).
 
-## Dirty Dozen Adversarial Payloads
-1. Unauthenticated read/write to `/users/{uid}/posts/{postId}` -> `PERMISSION_DENIED`.
-2. Cross-user read/get/list of another user's `/users/{otherUid}/posts` -> `PERMISSION_DENIED`.
-3. Identity spoofing on create (`ownerId: otherUid` under `/users/{myUid}/posts/p1`) -> `PERMISSION_DENIED`.
-4. Unverified email token (`email_verified: false`) writing to `/users/{uid}/settings/workspace` -> `PERMISSION_DENIED`.
-5. Shadow/ghost field injection (`isAdmin: true` or `extraField: "x"`) on `create` or `update` -> `PERMISSION_DENIED`.
-6. Oversized document ID (`150` chars or invalid characters `../bad`) -> `PERMISSION_DENIED`.
-7. Client timestamp spoofing (`createdAt` != `request.time` or `updatedAt` != `request.time`) -> `PERMISSION_DENIED`.
-8. Mutating immutable `ownerId` or `createdAt` on `update` -> `PERMISSION_DENIED`.
-9. Oversized `captionNotes` (> 2000 chars) or `academyName` (> 100 chars) -> `PERMISSION_DENIED`.
-10. Invalid `pointsAwarded` (negative `-50` or excessive `999999` or string `"100"`) -> `PERMISSION_DENIED`.
-11. Orphaned `ContentPost` pointing to non-existent `campusId` or `topicId` -> `PERMISSION_DENIED`.
-12. Invalid `status` (`"Approved"`) or invalid `plannedDate` (`"2026/12/02"`) -> `PERMISSION_DENIED`.
+## 2. Adversarial Payload Matrix ("Dirty Dozen")
+1. **Self-Approval Injection**: Non-admin user attempts `setDoc('/users/u1', { role: 'user', approvalStatus: 'approved', ... })` -> DENIED.
+2. **Privilege Escalation**: Non-admin user attempts `setDoc('/users/u1', { role: 'admin', approvalStatus: 'approved', ... })` -> DENIED.
+3. **Self-Permission Tampering**: Approved viewer user attempts `updateDoc('/users/u1', { permissions: { canCreateEditPosts: true, ... } })` -> DENIED.
+4. **Pending User Workspace Scrape**: Pending user queries `collection(db, '/workspaces/almiftah/posts')` -> DENIED.
+5. **Email Spoofing**: Unverified account with admin email attempts read/write -> DENIED (`email_verified == true` check).
+6. **Shadow Field Injection**: Approved editor adds `extraFlag: true` to a `ContentPost` -> DENIED (`hasOnly` check).
+7. **Invalid Workflow Status**: User writes `postStatus: 'HackedStatus'` or `storyStatus: 'Invalid'` -> DENIED.
+8. **XSS URL Injection**: User writes `postCreativeUrl: 'javascript:alert(1)'` -> DENIED (`https://` check).
+9. **Viewer Mutation Attempt**: Approved user with `canCreateEditPosts: false` tries `setDoc` on a post -> DENIED.
+10. **Cross-Workspace Poisoning**: User tries writing to `/workspaces/other/posts/p1` -> DENIED (`workspaceId == 'almiftah'`).
+11. **Timestamp Forgery**: Client sends past ISO/timestamp for `createdAt` instead of `serverTimestamp()` -> DENIED.
+12. **ID Poisoning**: Client writes document with 500-char ID or `/../` characters -> DENIED (`isValidId`).

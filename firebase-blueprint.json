@@ -1,24 +1,44 @@
 {
   "entities": {
-    "UserProfile": {
-      "title": "UserProfile",
-      "description": "Authorized admin user account root document.",
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Authenticated user account with role, admin approval status, and workspace permissions.",
       "type": "object",
       "properties": {
         "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
         "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "role": { "type": "string", "enum": ["admin", "user"] },
+        "approvalStatus": { "type": "string", "enum": ["pending", "approved", "rejected", "disabled"] },
+        "requestMessage": { "type": "string", "maxLength": 300 },
+        "permissions": { "type": "object" },
+        "reviewedBy": { "type": "string", "maxLength": 160 },
+        "reviewedAtIso": { "type": "string", "maxLength": 40 },
+        "createdAtIso": { "type": "string", "maxLength": 40 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "role",
+        "approvalStatus",
+        "requestMessage",
+        "permissions",
+        "reviewedBy",
+        "reviewedAtIso",
+        "createdAtIso",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "WorkspaceSettings": {
       "title": "WorkspaceSettings",
-      "description": "Workspace branding, theme palette, status labels, and reward rules configuration.",
+      "description": "Shared academy branding, theme palette, reward rules, and 2-hour reminder configuration.",
       "type": "object",
       "properties": {
-        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "academyName": { "type": "string", "minLength": 1, "maxLength": 100 },
         "tagline": { "type": "string", "maxLength": 160 },
         "logoUrl": { "type": "string", "maxLength": 2000 },
@@ -26,14 +46,14 @@
         "logoShape": { "type": "string", "enum": ["circle", "square"] },
         "themePalette": { "type": "string", "enum": ["emerald", "sapphire", "violet", "amber", "rose"] },
         "surfaceStyle": { "type": "string", "enum": ["vibrant", "classic"] },
-        "statusLabels": { "type": "object" },
         "rewardConfig": { "type": "object" },
+        "reminderSettings": { "type": "object" },
         "seededDefaults": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
-        "ownerId",
+        "workspaceId",
         "academyName",
         "tagline",
         "logoUrl",
@@ -41,8 +61,8 @@
         "logoShape",
         "themePalette",
         "surfaceStyle",
-        "statusLabels",
         "rewardConfig",
+        "reminderSettings",
         "seededDefaults",
         "createdAt",
         "updatedAt"
@@ -50,10 +70,10 @@
     },
     "Campus": {
       "title": "Campus",
-      "description": "An academy campus or wing for which social media content is planned.",
+      "description": "An academy campus or wing for which social media content is scheduled.",
       "type": "object",
       "properties": {
-        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "name": { "type": "string", "minLength": 1, "maxLength": 80 },
         "code": { "type": "string", "minLength": 1, "maxLength": 20 },
         "location": { "type": "string", "maxLength": 120 },
@@ -61,41 +81,61 @@
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["ownerId", "name", "code", "location", "color", "createdAt", "updatedAt"]
+      "required": ["workspaceId", "name", "code", "location", "color", "createdAt", "updatedAt"]
     },
     "Topic": {
       "title": "Topic",
-      "description": "A content topic or post category used in the social media planner.",
+      "description": "A content topic or post category used in the monthly content planner.",
       "type": "object",
       "properties": {
-        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "name": { "type": "string", "minLength": 1, "maxLength": 80 },
         "category": { "type": "string", "minLength": 1, "maxLength": 50 },
         "color": { "type": "string", "enum": ["emerald", "sky", "violet", "amber", "rose", "teal"] },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["ownerId", "name", "category", "color", "createdAt", "updatedAt"]
+      "required": ["workspaceId", "name", "category", "color", "createdAt", "updatedAt"]
     },
     "ContentPost": {
       "title": "ContentPost",
-      "description": "A scheduled social media post with optional creative attachment and reward points.",
+      "description": "Scheduled monthly social media post with workflow status, creative upload, and separate related Story schedule and creative.",
       "type": "object",
       "properties": {
-        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "topicId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
         "campusId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "postType": {
           "type": "string",
-          "enum": ["Reel / Short Video", "Carousel", "Static Graphic", "Story", "Photo Post", "Announcement"]
+          "enum": ["Reel / Short Video", "Carousel", "Static Graphic", "Photo Post", "Announcement", "Story"]
         },
         "plannedDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
-        "status": { "type": "string", "enum": ["Planned", "Post Done", "Not Proper"] },
+        "plannedTime": { "type": "string", "minLength": 5, "maxLength": 5, "pattern": "^\\d{2}:\\d{2}$" },
+        "postStatus": {
+          "type": "string",
+          "enum": ["Idea", "In Process", "Ready", "Scheduled", "Published", "Not Ready", "Rescheduled"]
+        },
         "captionNotes": { "type": "string", "maxLength": 2000 },
         "actualPostingDate": { "type": "string", "maxLength": 10, "pattern": "^(|\\d{4}-\\d{2}-\\d{2})$" },
-        "attachmentUrl": { "type": "string", "maxLength": 2000 },
-        "attachmentStoragePath": { "type": "string", "maxLength": 300 },
-        "attachmentName": { "type": "string", "maxLength": 160 },
+        "postCreativeUrl": { "type": "string", "maxLength": 2000 },
+        "postCreativeStoragePath": { "type": "string", "maxLength": 300 },
+        "postCreativeName": { "type": "string", "maxLength": 160 },
+        "postCreativeType": { "type": "string", "enum": ["", "image", "video"] },
+        "storyTitle": { "type": "string", "maxLength": 160 },
+        "storyStatus": {
+          "type": "string",
+          "enum": ["Idea", "In Process", "Ready", "Scheduled", "Published", "Not Ready", "Rescheduled"]
+        },
+        "storyPlannedDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "storyPlannedTime": { "type": "string", "minLength": 5, "maxLength": 5, "pattern": "^\\d{2}:\\d{2}$" },
+        "storyCaptionNotes": { "type": "string", "maxLength": 1500 },
+        "storyCreativeUrl": { "type": "string", "maxLength": 2000 },
+        "storyCreativeStoragePath": { "type": "string", "maxLength": 300 },
+        "storyCreativeName": { "type": "string", "maxLength": 160 },
+        "storyCreativeType": { "type": "string", "enum": ["", "image", "video"] },
+        "rescheduleCount": { "type": "number" },
         "pointsAwarded": { "type": "number" },
         "onTimeBonusAwarded": { "type": "boolean" },
         "completedAtIso": { "type": "string", "maxLength": 40 },
@@ -103,17 +143,31 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
-        "ownerId",
+        "workspaceId",
+        "createdBy",
         "topicId",
+        "title",
         "campusId",
         "postType",
         "plannedDate",
-        "status",
+        "plannedTime",
+        "postStatus",
         "captionNotes",
         "actualPostingDate",
-        "attachmentUrl",
-        "attachmentStoragePath",
-        "attachmentName",
+        "postCreativeUrl",
+        "postCreativeStoragePath",
+        "postCreativeName",
+        "postCreativeType",
+        "storyTitle",
+        "storyStatus",
+        "storyPlannedDate",
+        "storyPlannedTime",
+        "storyCaptionNotes",
+        "storyCreativeUrl",
+        "storyCreativeStoragePath",
+        "storyCreativeName",
+        "storyCreativeType",
+        "rescheduleCount",
         "pointsAwarded",
         "onTimeBonusAwarded",
         "completedAtIso",
@@ -121,40 +175,47 @@
         "updatedAt"
       ]
     },
-    "DailyTrackingRecord": {
-      "title": "DailyTrackingRecord",
-      "description": "Daily post execution tracking log with planned/actual times, status, and mandatory miss reasons.",
+    "ReminderLog": {
+      "title": "ReminderLog",
+      "description": "Audit log of delivered 2-hour reminders for scheduled posts and Stories.",
       "type": "object",
       "properties": {
-        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
-        "postId": { "type": "string", "maxLength": 128 },
-        "plannedPostTitle": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "postId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "postTitle": { "type": "string", "minLength": 1, "maxLength": 160 },
         "campusId": { "type": "string", "maxLength": 128 },
-        "trackingStatus": { "type": "string", "enum": ["Posted", "Not Posted", "Post Not Required"] },
-        "plannedTime": { "type": "string", "maxLength": 5, "pattern": "^(|\\d{2}:\\d{2})$" },
-        "actualTime": { "type": "string", "maxLength": 5, "pattern": "^(|\\d{2}:\\d{2})$" },
-        "reason": {
+        "plannedDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "plannedTime": { "type": "string", "minLength": 5, "maxLength": 5, "pattern": "^\\d{2}:\\d{2}$" },
+        "slotKey": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "sentAtIso": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "channel": { "type": "string", "enum": ["browser+in-app", "in-app"] },
+        "postStatusAtSend": {
           "type": "string",
-          "enum": ["", "Content not ready", "Approval pending", "Technical issue", "Missed schedule", "Other"]
+          "enum": ["Idea", "In Process", "Ready", "Scheduled", "Published", "Not Ready", "Rescheduled"]
         },
-        "customReason": { "type": "string", "maxLength": 200 },
-        "notes": { "type": "string", "maxLength": 1500 },
+        "storyStatusAtSend": {
+          "type": "string",
+          "enum": ["Idea", "In Process", "Ready", "Scheduled", "Published", "Not Ready", "Rescheduled"]
+        },
+        "storyIncluded": { "type": "boolean" },
+        "message": { "type": "string", "minLength": 1, "maxLength": 500 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
-        "ownerId",
-        "date",
+        "workspaceId",
         "postId",
-        "plannedPostTitle",
+        "postTitle",
         "campusId",
-        "trackingStatus",
+        "plannedDate",
         "plannedTime",
-        "actualTime",
-        "reason",
-        "customReason",
-        "notes",
+        "slotKey",
+        "sentAtIso",
+        "channel",
+        "postStatusAtSend",
+        "storyStatusAtSend",
+        "storyIncluded",
+        "message",
         "createdAt",
         "updatedAt"
       ]
@@ -162,28 +223,28 @@
   },
   "firestore": {
     "/users/{userId}": {
-      "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Authorized admin account root document."
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "User accounts, admin approval status, and granular workspace permissions."
     },
-    "/users/{userId}/settings/{settingId}": {
+    "/workspaces/{workspaceId}/settings/{settingId}": {
       "schema": { "$ref": "#/entities/WorkspaceSettings" },
-      "description": "Workspace branding, theme, status labels, and reward configuration."
+      "description": "Shared academy branding, theme, reward configuration, and 2-hour reminder rules."
     },
-    "/users/{userId}/campuses/{campusId}": {
+    "/workspaces/{workspaceId}/campuses/{campusId}": {
       "schema": { "$ref": "#/entities/Campus" },
-      "description": "Admin-managed academy campuses."
+      "description": "Academy campuses and wings."
     },
-    "/users/{userId}/topics/{topicId}": {
+    "/workspaces/{workspaceId}/topics/{topicId}": {
       "schema": { "$ref": "#/entities/Topic" },
-      "description": "Admin-managed social media content topics and categories."
+      "description": "Content topics and categories."
     },
-    "/users/{userId}/posts/{postId}": {
+    "/workspaces/{workspaceId}/posts/{postId}": {
       "schema": { "$ref": "#/entities/ContentPost" },
-      "description": "Scheduled social media posts with attachments and reward tracking."
+      "description": "Monthly scheduled posts with workflow statuses, main creatives, and separate Story fields."
     },
-    "/users/{userId}/dailyTracking/{recordId}": {
-      "schema": { "$ref": "#/entities/DailyTrackingRecord" },
-      "description": "Daily post execution tracking records and miss reason reports."
+    "/workspaces/{workspaceId}/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/ReminderLog" },
+      "description": "History of 2-hour scheduled post & Story reminder deliveries."
     }
   }
 }

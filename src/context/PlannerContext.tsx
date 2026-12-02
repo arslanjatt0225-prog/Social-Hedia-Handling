@@ -1,10 +1,12 @@
 import confetti from 'canvas-confetti';
 import {
+  createUserWithEmailAndPassword,
   onAuthStateChanged,
   sendEmailVerification,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  updateProfile,
   User,
 } from 'firebase/auth';
 import {
@@ -38,6 +40,7 @@ import React, {
 import {
   buildStarterSchedulePosts,
   createDefaultSettings,
+  DEFAULT_REMINDER_SETTINGS,
   getInitialPublicBranding,
   savePublicBrandingCache,
   STARTER_CAMPUSES,
@@ -55,30 +58,52 @@ import {
 import {
   Campus,
   ContentPost,
-  DailyTrackingRecord,
-  DailyTrackingStatus,
-  PostStatus,
+  CreativeMediaType,
+  PostType,
   PublicBrandingCache,
+  ReminderLog,
   Topic,
+  UserAccount,
+  UserPermissions,
+  UserRole,
+  WorkflowStatus,
   WorkspaceSettings,
 } from '../types/planner';
-import { ADMIN_EMAIL, isAuthorizedAdminEmail } from '../utils/authConfig';
+import { isBootstrapAdminEmail, WORKSPACE_ID } from '../utils/authConfig';
 import { getTodayISO } from '../utils/dateUtils';
+import { evaluateDueReminders } from '../utils/reminderEngine';
 import {
   calculatePostCompletionPoints,
   computeRewardsSummary,
   RewardsSummary,
 } from '../utils/rewardsEngine';
+import { isPublishedStatus, mapLegacyWorkflowStatus } from '../utils/statusStyles';
 
 export interface ToastNotification {
   id: number;
-  type: 'success' | 'error' | 'celebrate';
+  type: 'success' | 'error' | 'celebrate' | 'reminder';
   title: string;
   message?: string;
 }
 
+export type NotificationPermissionState = 'default' | 'granted' | 'denied' | 'unsupported';
+
+interface RequestAccessEmailInput {
+  displayName: string;
+  email: string;
+  password: string;
+  requestMessage?: string;
+}
+
 interface PlannerContextValue {
   user: User | null;
+  account: UserAccount | null;
+  allUsers: UserAccount[];
+  pendingUsersCount: number;
+  isAdmin: boolean;
+  canEditPosts: boolean;
+  canDeletePosts: boolean;
+  canManageSettings: boolean;
   authReady: boolean;
   authLoading: boolean;
   authError: string | null;
@@ -87,57 +112,99 @@ interface PlannerContextValue {
   publicBranding: PublicBrandingCache;
   settings: WorkspaceSettings;
   posts: ContentPost[];
-  dailyTracking: DailyTrackingRecord[];
+  reminderLogs: ReminderLog[];
   campuses: Campus[];
   topics: Topic[];
   campusMap: Map<string, Campus>;
   topicMap: Map<string, Topic>;
   rewards: RewardsSummary;
+  notificationPermission: NotificationPermissionState;
   toast: ToastNotification | null;
   dismissToast: () => void;
   showToast: (toast: Omit<ToastNotification, 'id'>) => void;
-  signInWithGoogle: () => Promise<void>;
+  signInWithGoogle: (requestMessage?: string) => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
+  requestAccessWithEmail: (input: RequestAccessEmailInput) => Promise<void>;
   resendVerificationEmail: () => Promise<void>;
+  refreshAuthSession: () => Promise<void>;
   signOutUser: () => Promise<void>;
+  updateOwnPendingRequest: (displayName: string, requestMessage: string) => Promise<void>;
+  // Admin user approval controls
+  approveUser: (uid: string, permissions: UserPermissions) => Promise<void>;
+  rejectUser: (uid: string) => Promise<void>;
+  setUserDisabled: (uid: string, disabled: boolean) => Promise<void>;
+  updateUserPermissions: (uid: string, permissions: UserPermissions) => Promise<void>;
+  updateUserRole: (uid: string, role: UserRole) => Promise<void>;
+  removeUserAccount: (uid: string) => Promise<void>;
+  // Content Posts & Stories
   addPost: (
     data: Omit<
       ContentPost,
-      'id' | 'ownerId' | 'pointsAwarded' | 'onTimeBonusAwarded' | 'completedAtIso'
+      | 'id'
+      | 'workspaceId'
+      | 'createdBy'
+      | 'rescheduleCount'
+      | 'pointsAwarded'
+      | 'onTimeBonusAwarded'
+      | 'completedAtIso'
     >
   ) => Promise<void>;
   updatePost: (
     id: string,
     updates: Partial<
-      Omit<ContentPost, 'id' | 'ownerId' | 'pointsAwarded' | 'onTimeBonusAwarded' | 'completedAtIso'>
+      Omit<
+        ContentPost,
+        | 'id'
+        | 'workspaceId'
+        | 'createdBy'
+        | 'pointsAwarded'
+        | 'onTimeBonusAwarded'
+        | 'completedAtIso'
+      >
     >
   ) => Promise<void>;
   deletePost: (id: string) => Promise<void>;
-  uploadPostAttachment: (
-    file: File
-  ) => Promise<{ attachmentUrl: string; attachmentStoragePath: string; attachmentName: string }>;
+  uploadCreativeMedia: (
+    file: File,
+    target: 'post' | 'story'
+  ) => Promise<{
+    url: string;
+    storagePath: string;
+    fileName: string;
+    mediaType: CreativeMediaType;
+  }>;
   removeStorageFile: (storagePath: string) => Promise<void>;
-  addTrackingRecord: (data: Omit<DailyTrackingRecord, 'id' | 'ownerId'>) => Promise<void>;
-  updateTrackingRecord: (
-    id: string,
-    updates: Partial<Omit<DailyTrackingRecord, 'id' | 'ownerId'>>
-  ) => Promise<void>;
-  deleteTrackingRecord: (id: string) => Promise<void>;
-  addCampus: (data: Omit<Campus, 'id' | 'ownerId'>) => Promise<Campus>;
-  updateCampus: (id: string, updates: Partial<Omit<Campus, 'id' | 'ownerId'>>) => Promise<void>;
+  // Campuses & Topics
+  addCampus: (data: Omit<Campus, 'id' | 'workspaceId'>) => Promise<Campus>;
+  updateCampus: (id: string, updates: Partial<Omit<Campus, 'id' | 'workspaceId'>>) => Promise<void>;
   deleteCampus: (id: string, fallbackCampusId?: string) => Promise<void>;
-  addTopic: (data: Omit<Topic, 'id' | 'ownerId'>) => Promise<Topic>;
-  updateTopic: (id: string, updates: Partial<Omit<Topic, 'id' | 'ownerId'>>) => Promise<void>;
+  addTopic: (data: Omit<Topic, 'id' | 'workspaceId'>) => Promise<Topic>;
+  updateTopic: (id: string, updates: Partial<Omit<Topic, 'id' | 'workspaceId'>>) => Promise<void>;
   deleteTopic: (id: string, fallbackTopicId?: string) => Promise<void>;
+  // Settings & Branding
   saveWorkspaceSettings: (
-    updates: Partial<Omit<WorkspaceSettings, 'ownerId' | 'seededDefaults'>>
+    updates: Partial<Omit<WorkspaceSettings, 'workspaceId' | 'seededDefaults'>>
   ) => Promise<void>;
   uploadAcademyLogo: (file: File) => Promise<{ logoUrl: string; logoStoragePath: string }>;
   removeAcademyLogo: () => Promise<void>;
   seedStarterPosts: () => Promise<void>;
+  // Reminders
+  requestNotificationPermission: () => Promise<NotificationPermissionState>;
+  sendTestReminder: () => Promise<void>;
+  runReminderCheckNow: () => Promise<number>;
+  deleteReminderLog: (id: string) => Promise<void>;
 }
 
 const PlannerContext = createContext<PlannerContextValue | null>(null);
+
+const PENDING_REQUEST_CACHE_KEY = 'almiftah_pending_request_meta_v1';
+
+function getBrowserNotificationPermission(): NotificationPermissionState {
+  if (typeof window === 'undefined' || typeof Notification === 'undefined') {
+    return 'unsupported';
+  }
+  return Notification.permission;
+}
 
 function fireTastefulConfetti() {
   try {
@@ -148,8 +215,8 @@ function fireTastefulConfetti() {
       return;
     }
     confetti({
-      particleCount: 55,
-      spread: 62,
+      particleCount: 50,
+      spread: 58,
       origin: { y: 0.72 },
       colors: ['#047857', '#0D9488', '#F59E0B', '#3B82F6', '#8B5CF6'],
     });
@@ -160,6 +227,9 @@ function fireTastefulConfetti() {
 
 export function PlannerProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
+  const [account, setAccount] = useState<UserAccount | null>(null);
+  const [allUsers, setAllUsers] = useState<UserAccount[]>([]);
+
   const [authReady, setAuthReady] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -170,15 +240,19 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     getInitialPublicBranding()
   );
   const [settings, setSettings] = useState<WorkspaceSettings>(() =>
-    createDefaultSettings('guest')
+    createDefaultSettings(WORKSPACE_ID)
   );
   const [posts, setPosts] = useState<ContentPost[]>([]);
-  const [dailyTracking, setDailyTracking] = useState<DailyTrackingRecord[]>([]);
+  const [reminderLogs, setReminderLogs] = useState<ReminderLog[]>([]);
   const [campuses, setCampuses] = useState<Campus[]>([]);
   const [topics, setTopics] = useState<Topic[]>([]);
+  const [notificationPermission, setNotificationPermission] =
+    useState<NotificationPermissionState>(() => getBrowserNotificationPermission());
   const [toast, setToast] = useState<ToastNotification | null>(null);
 
   const toastTimerRef = useRef<number | null>(null);
+  const pendingMetaRef = useRef<{ displayName?: string; requestMessage?: string }>({});
+  const processingSlotKeysRef = useRef<Set<string>>(new Set());
 
   const showToast = useCallback((next: Omit<ToastNotification, 'id'>) => {
     if (toastTimerRef.current) {
@@ -188,7 +262,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     setToast({ ...next, id });
     toastTimerRef.current = window.setTimeout(() => {
       setToast((curr) => (curr?.id === id ? null : curr));
-    }, 4200);
+    }, 5200);
   }, []);
 
   const dismissToast = useCallback(() => {
@@ -198,15 +272,142 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     setToast(null);
   }, []);
 
+  const isAdmin = useMemo(() => {
+    if (!user || !account) return false;
+    return (
+      isBootstrapAdminEmail(user.email) ||
+      (account.role === 'admin' && account.approvalStatus === 'approved')
+    );
+  }, [user, account]);
+
+  const isApproved = useMemo(() => {
+    if (!user || !account) return false;
+    return isBootstrapAdminEmail(user.email) || account.approvalStatus === 'approved';
+  }, [user, account]);
+
+  const canEditPosts = useMemo(
+    () => isAdmin || (isApproved && account?.permissions.canCreateEditPosts === true),
+    [isAdmin, isApproved, account]
+  );
+
+  const canDeletePosts = useMemo(
+    () => isAdmin || (isApproved && account?.permissions.canDeletePosts === true),
+    [isAdmin, isApproved, account]
+  );
+
+  const canManageSettings = useMemo(
+    () => isAdmin || (isApproved && account?.permissions.canManageSettings === true),
+    [isAdmin, isApproved, account]
+  );
+
+  const pendingUsersCount = useMemo(
+    () => allUsers.filter((u) => u.approvalStatus === 'pending').length,
+    [allUsers]
+  );
+
+  const ensureUserAccountDoc = useCallback(async (firebaseUser: User): Promise<UserAccount> => {
+    const uid = firebaseUser.uid;
+    const userRef = doc(db, 'users', uid);
+    const bootstrapAdmin = isBootstrapAdminEmail(firebaseUser.email);
+
+    let cachedMeta: { displayName?: string; requestMessage?: string } = { ...pendingMetaRef.current };
+    try {
+      const raw = localStorage.getItem(PENDING_REQUEST_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          email?: string;
+          displayName?: string;
+          requestMessage?: string;
+        };
+        if (parsed.email?.toLowerCase() === firebaseUser.email?.toLowerCase()) {
+          cachedMeta = {
+            displayName: cachedMeta.displayName || parsed.displayName,
+            requestMessage: cachedMeta.requestMessage || parsed.requestMessage,
+          };
+        }
+      }
+    } catch {
+      // Ignore cache read error
+    }
+
+    const snap = await getDoc(userRef);
+    if (!snap.exists()) {
+      const nowIso = new Date().toISOString();
+      const safeName = (
+        cachedMeta.displayName ||
+        firebaseUser.displayName ||
+        (bootstrapAdmin ? 'Academy Admin' : firebaseUser.email?.split('@')[0] || 'Team Member')
+      )
+        .trim()
+        .slice(0, 100);
+      const safeEmail = (firebaseUser.email || '').trim().slice(0, 160);
+      const safeRequestMsg = (cachedMeta.requestMessage || '').trim().slice(0, 300);
+
+      const newAccount: UserAccount = {
+        uid,
+        displayName: safeName,
+        email: safeEmail,
+        role: bootstrapAdmin ? 'admin' : 'user',
+        approvalStatus: bootstrapAdmin ? 'approved' : 'pending',
+        requestMessage: bootstrapAdmin ? '' : safeRequestMsg,
+        permissions: bootstrapAdmin
+          ? { canCreateEditPosts: true, canDeletePosts: true, canManageSettings: true }
+          : { canCreateEditPosts: false, canDeletePosts: false, canManageSettings: false },
+        reviewedBy: bootstrapAdmin ? 'system-bootstrap' : '',
+        reviewedAtIso: bootstrapAdmin ? nowIso : '',
+        createdAtIso: nowIso,
+      };
+
+      await setDoc(userRef, {
+        ...newAccount,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      try {
+        localStorage.removeItem(PENDING_REQUEST_CACHE_KEY);
+      } catch {
+        // Ignore
+      }
+      pendingMetaRef.current = {};
+      return newAccount;
+    }
+
+    const data = snap.data();
+    return {
+      uid: String(data.uid || uid),
+      displayName: String(data.displayName || firebaseUser.displayName || 'Team Member'),
+      email: String(data.email || firebaseUser.email || ''),
+      role: data.role === 'admin' ? 'admin' : 'user',
+      approvalStatus: data.approvalStatus || 'pending',
+      requestMessage: String(data.requestMessage || ''),
+      permissions: {
+        canCreateEditPosts: Boolean(data.permissions?.canCreateEditPosts),
+        canDeletePosts: Boolean(data.permissions?.canDeletePosts),
+        canManageSettings: Boolean(data.permissions?.canManageSettings),
+      },
+      reviewedBy: String(data.reviewedBy || ''),
+      reviewedAtIso: String(data.reviewedAtIso || ''),
+      createdAtIso: String(data.createdAtIso || ''),
+    };
+  }, []);
+
+  // Auth listener + real-time user account listener
   useEffect(() => {
     void testConnection();
+    let unsubAccount: (() => void) | null = null;
 
-    const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
+    const unsubAuth = onAuthStateChanged(auth, async (firebaseUser) => {
+      unsubAccount?.();
+      unsubAccount = null;
+
       if (!firebaseUser) {
         setUser(null);
+        setAccount(null);
+        setAllUsers([]);
         setNeedsVerification(false);
         setPosts([]);
-        setDailyTracking([]);
+        setReminderLogs([]);
         setCampuses([]);
         setTopics([]);
         setLoadingData(false);
@@ -214,24 +415,12 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      if (!isAuthorizedAdminEmail(firebaseUser.email)) {
-        await signOut(auth);
-        setUser(null);
-        setNeedsVerification(false);
-        setAuthError(
-          `Access denied: Only the authorized administrator (${ADMIN_EMAIL}) can access this workspace.`
-        );
-        setLoadingData(false);
-        setAuthReady(true);
-        return;
-      }
+      setUser(firebaseUser);
 
       if (!firebaseUser.emailVerified) {
-        setUser(null);
+        setAccount(null);
+        setAllUsers([]);
         setNeedsVerification(true);
-        setAuthError(
-          'Your admin email is not verified yet. Please verify your email address and sign in again.'
-        );
         setLoadingData(false);
         setAuthReady(true);
         return;
@@ -239,92 +428,178 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
 
       setNeedsVerification(false);
       setAuthError(null);
-      setUser(firebaseUser);
-      setAuthReady(true);
+
+      try {
+        const ensured = await ensureUserAccountDoc(firebaseUser);
+        setAccount(ensured);
+        setAuthReady(true);
+
+        const userRef = doc(db, 'users', firebaseUser.uid);
+        unsubAccount = onSnapshot(
+          userRef,
+          (snap) => {
+            if (!snap.exists()) {
+              setAccount(null);
+              return;
+            }
+            const data = snap.data();
+            setAccount({
+              uid: String(data.uid || firebaseUser.uid),
+              displayName: String(data.displayName || firebaseUser.displayName || 'Team Member'),
+              email: String(data.email || firebaseUser.email || ''),
+              role: data.role === 'admin' ? 'admin' : 'user',
+              approvalStatus: data.approvalStatus || 'pending',
+              requestMessage: String(data.requestMessage || ''),
+              permissions: {
+                canCreateEditPosts: Boolean(data.permissions?.canCreateEditPosts),
+                canDeletePosts: Boolean(data.permissions?.canDeletePosts),
+                canManageSettings: Boolean(data.permissions?.canManageSettings),
+              },
+              reviewedBy: String(data.reviewedBy || ''),
+              reviewedAtIso: String(data.reviewedAtIso || ''),
+              createdAtIso: String(data.createdAtIso || ''),
+            });
+          },
+          (err) => {
+            console.error('Account listener error:', err);
+          }
+        );
+      } catch (err) {
+        console.error('Failed to initialize account:', err);
+        setAuthError(
+          err instanceof Error ? err.message : 'Unable to load your account profile.'
+        );
+        setLoadingData(false);
+        setAuthReady(true);
+      }
     });
 
-    return () => unsub();
-  }, []);
+    return () => {
+      unsubAuth();
+      unsubAccount?.();
+    };
+  }, [ensureUserAccountDoc]);
 
-  const ensureUserInitialized = useCallback(async (firebaseUser: User) => {
-    const uid = firebaseUser.uid;
-    const userRef = doc(db, 'users', uid);
-    const settingsRef = doc(db, 'users', uid, 'settings', 'workspace');
+  const ensureWorkspaceSeeded = useCallback(async (userAccount: UserAccount) => {
+    const settingsRef = doc(db, 'workspaces', WORKSPACE_ID, 'settings', 'workspace');
+    const settingsSnap = await getDoc(settingsRef);
+    const userCanManage =
+      isBootstrapAdminEmail(userAccount.email) ||
+      userAccount.role === 'admin' ||
+      userAccount.permissions.canManageSettings;
 
-    const safeName = (firebaseUser.displayName || 'Academy Admin').trim().slice(0, 100);
-    const safeEmail = (firebaseUser.email || ADMIN_EMAIL).trim().slice(0, 160);
+    if (!settingsSnap.exists() && userCanManage) {
+      const defaults = createDefaultSettings(WORKSPACE_ID);
+      await setDoc(settingsRef, {
+        ...defaults,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
 
-    try {
-      const userSnap = await getDoc(userRef);
-      if (!userSnap.exists()) {
-        await setDoc(userRef, {
-          uid,
-          displayName: safeName,
-          email: safeEmail,
+      const batch = writeBatch(db);
+      STARTER_CAMPUSES.forEach((c) => {
+        const refDoc = doc(db, 'workspaces', WORKSPACE_ID, 'campuses', c.id);
+        batch.set(refDoc, {
+          workspaceId: WORKSPACE_ID,
+          name: c.name,
+          code: c.code,
+          location: c.location,
+          color: c.color,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
-      }
-
-      const settingsSnap = await getDoc(settingsRef);
-      if (!settingsSnap.exists()) {
-        const defaults = createDefaultSettings(uid);
-        await setDoc(settingsRef, {
-          ...defaults,
+      });
+      STARTER_TOPICS.forEach((t) => {
+        const refDoc = doc(db, 'workspaces', WORKSPACE_ID, 'topics', t.id);
+        batch.set(refDoc, {
+          workspaceId: WORKSPACE_ID,
+          name: t.name,
+          category: t.category,
+          color: t.color,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
-
-        const batch = writeBatch(db);
-        STARTER_CAMPUSES.forEach((c) => {
-          const refDoc = doc(db, 'users', uid, 'campuses', c.id);
-          batch.set(refDoc, {
-            ownerId: uid,
-            name: c.name,
-            code: c.code,
-            location: c.location,
-            color: c.color,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        });
-        STARTER_TOPICS.forEach((t) => {
-          const refDoc = doc(db, 'users', uid, 'topics', t.id);
-          batch.set(refDoc, {
-            ownerId: uid,
-            name: t.name,
-            category: t.category,
-            color: t.color,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        });
-        await batch.commit();
-      }
-    } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, `users/${uid}`);
+      });
+      await batch.commit();
     }
   }, []);
 
+  // Admin-only users list subscription
   useEffect(() => {
-    if (!authReady || !user) return;
+    if (!authReady || !user || !user.emailVerified || !isAdmin) {
+      setAllUsers([]);
+      return;
+    }
+
+    const unsubUsers = onSnapshot(
+      collection(db, 'users'),
+      (snap) => {
+        const list: UserAccount[] = snap.docs.map((d) => {
+          const data = d.data();
+          return {
+            uid: String(data.uid || d.id),
+            displayName: String(data.displayName || ''),
+            email: String(data.email || ''),
+            role: data.role === 'admin' ? 'admin' : 'user',
+            approvalStatus: data.approvalStatus || 'pending',
+            requestMessage: String(data.requestMessage || ''),
+            permissions: {
+              canCreateEditPosts: Boolean(data.permissions?.canCreateEditPosts),
+              canDeletePosts: Boolean(data.permissions?.canDeletePosts),
+              canManageSettings: Boolean(data.permissions?.canManageSettings),
+            },
+            reviewedBy: String(data.reviewedBy || ''),
+            reviewedAtIso: String(data.reviewedAtIso || ''),
+            createdAtIso: String(data.createdAtIso || ''),
+          };
+        });
+        const orderRank: Record<string, number> = {
+          pending: 0,
+          approved: 1,
+          disabled: 2,
+          rejected: 3,
+        };
+        list.sort((a, b) => {
+          const rankDiff = (orderRank[a.approvalStatus] ?? 9) - (orderRank[b.approvalStatus] ?? 9);
+          if (rankDiff !== 0) return rankDiff;
+          return b.createdAtIso.localeCompare(a.createdAtIso);
+        });
+        setAllUsers(list);
+      },
+      (err) => {
+        console.error('Users list error:', err);
+      }
+    );
+
+    return () => unsubUsers();
+  }, [authReady, user, isAdmin]);
+
+  // Approved workspace collections subscription
+  useEffect(() => {
+    if (!authReady || !user || !user.emailVerified || !account || !isApproved) {
+      setPosts([]);
+      setReminderLogs([]);
+      setCampuses([]);
+      setTopics([]);
+      setLoadingData(false);
+      return;
+    }
 
     let cancelled = false;
     setLoadingData(true);
 
-    const uid = user.uid;
     let unsubSettings: (() => void) | null = null;
     let unsubCampuses: (() => void) | null = null;
     let unsubTopics: (() => void) | null = null;
     let unsubPosts: (() => void) | null = null;
-    let unsubTracking: (() => void) | null = null;
+    let unsubReminders: (() => void) | null = null;
 
     const loadedFlags = {
       settings: false,
       campuses: false,
       topics: false,
       posts: false,
-      tracking: false,
+      reminders: false,
     };
 
     const markLoaded = (key: keyof typeof loadedFlags) => {
@@ -335,47 +610,80 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
         loadedFlags.campuses &&
         loadedFlags.topics &&
         loadedFlags.posts &&
-        loadedFlags.tracking
+        loadedFlags.reminders
       ) {
         setLoadingData(false);
       }
     };
 
-    ensureUserInitialized(user)
+    ensureWorkspaceSeeded(account)
       .then(() => {
         if (cancelled) return;
 
-        const settingsPath = `users/${uid}/settings`;
+        const settingsDocPath = `workspaces/${WORKSPACE_ID}/settings/workspace`;
         unsubSettings = onSnapshot(
-          query(collection(db, settingsPath), where('ownerId', '==', uid)),
+          doc(db, 'workspaces', WORKSPACE_ID, 'settings', 'workspace'),
           (snap) => {
-            const wsDoc = snap.docs.find((d) => d.id === 'workspace') ?? snap.docs[0];
-            if (wsDoc) {
-              const data = wsDoc.data() as WorkspaceSettings;
-              setSettings(data);
-              savePublicBrandingCache(data);
+            if (snap.exists()) {
+              const raw = snap.data();
+              const parsed: WorkspaceSettings = {
+                workspaceId: WORKSPACE_ID,
+                academyName: String(raw.academyName || 'Al Miftah Academy'),
+                tagline: String(raw.tagline || 'Social Media Content Planner'),
+                logoUrl: String(raw.logoUrl || ''),
+                logoStoragePath: String(raw.logoStoragePath || ''),
+                logoShape: raw.logoShape === 'square' ? 'square' : 'circle',
+                themePalette: raw.themePalette || 'emerald',
+                surfaceStyle: raw.surfaceStyle === 'classic' ? 'classic' : 'vibrant',
+                rewardConfig: {
+                  pointsPerCompletion: Number(raw.rewardConfig?.pointsPerCompletion ?? 20),
+                  onTimeBonus: Number(raw.rewardConfig?.onTimeBonus ?? 10),
+                  streakBonusThreshold: Number(raw.rewardConfig?.streakBonusThreshold ?? 3),
+                  dailyTarget: Number(raw.rewardConfig?.dailyTarget ?? 2),
+                  weeklyTarget: Number(raw.rewardConfig?.weeklyTarget ?? 7),
+                },
+                reminderSettings: {
+                  enabled: raw.reminderSettings?.enabled ?? DEFAULT_REMINDER_SETTINGS.enabled,
+                  intervalHours: Number(
+                    raw.reminderSettings?.intervalHours ?? DEFAULT_REMINDER_SETTINGS.intervalHours
+                  ),
+                  quietHoursStart: String(
+                    raw.reminderSettings?.quietHoursStart ||
+                      DEFAULT_REMINDER_SETTINGS.quietHoursStart
+                  ),
+                  quietHoursEnd: String(
+                    raw.reminderSettings?.quietHoursEnd || DEFAULT_REMINDER_SETTINGS.quietHoursEnd
+                  ),
+                  browserNotifications:
+                    raw.reminderSettings?.browserNotifications ??
+                    DEFAULT_REMINDER_SETTINGS.browserNotifications,
+                },
+                seededDefaults: Boolean(raw.seededDefaults),
+              };
+              setSettings(parsed);
+              savePublicBrandingCache(parsed);
               setPublicBranding({
-                academyName: data.academyName,
-                tagline: data.tagline,
-                logoUrl: data.logoUrl,
-                logoShape: data.logoShape,
-                themePalette: data.themePalette,
+                academyName: parsed.academyName,
+                tagline: parsed.tagline,
+                logoUrl: parsed.logoUrl,
+                logoShape: parsed.logoShape,
+                themePalette: parsed.themePalette,
               });
             }
             markLoaded('settings');
           },
-          (error) => handleFirestoreError(error, OperationType.LIST, settingsPath)
+          (error) => handleFirestoreError(error, OperationType.GET, settingsDocPath)
         );
 
-        const campusesPath = `users/${uid}/campuses`;
+        const campusesPath = `workspaces/${WORKSPACE_ID}/campuses`;
         unsubCampuses = onSnapshot(
-          query(collection(db, campusesPath), where('ownerId', '==', uid)),
+          query(collection(db, campusesPath), where('workspaceId', '==', WORKSPACE_ID)),
           (snap) => {
             const list: Campus[] = snap.docs.map((d) => {
               const data = d.data();
               return {
                 id: d.id,
-                ownerId: String(data.ownerId || uid),
+                workspaceId: String(data.workspaceId || WORKSPACE_ID),
                 name: String(data.name || ''),
                 code: String(data.code || ''),
                 location: String(data.location || ''),
@@ -389,15 +697,15 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
           (error) => handleFirestoreError(error, OperationType.LIST, campusesPath)
         );
 
-        const topicsPath = `users/${uid}/topics`;
+        const topicsPath = `workspaces/${WORKSPACE_ID}/topics`;
         unsubTopics = onSnapshot(
-          query(collection(db, topicsPath), where('ownerId', '==', uid)),
+          query(collection(db, topicsPath), where('workspaceId', '==', WORKSPACE_ID)),
           (snap) => {
             const list: Topic[] = snap.docs.map((d) => {
               const data = d.data();
               return {
                 id: d.id,
-                ownerId: String(data.ownerId || uid),
+                workspaceId: String(data.workspaceId || WORKSPACE_ID),
                 name: String(data.name || ''),
                 category: String(data.category || 'General'),
                 color: data.color || 'teal',
@@ -410,63 +718,97 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
           (error) => handleFirestoreError(error, OperationType.LIST, topicsPath)
         );
 
-        const postsPath = `users/${uid}/posts`;
+        const postsPath = `workspaces/${WORKSPACE_ID}/posts`;
         unsubPosts = onSnapshot(
-          query(collection(db, postsPath), where('ownerId', '==', uid)),
+          query(collection(db, postsPath), where('workspaceId', '==', WORKSPACE_ID)),
           (snap) => {
             const list: ContentPost[] = snap.docs.map((d) => {
               const data = d.data();
+              const plannedDate = String(data.plannedDate || '');
+              const plannedTime = String(data.plannedTime || '10:00');
               return {
                 id: d.id,
-                ownerId: String(data.ownerId || uid),
+                workspaceId: String(data.workspaceId || WORKSPACE_ID),
+                createdBy: String(data.createdBy || ''),
                 topicId: String(data.topicId || ''),
+                title: String(data.title || 'Scheduled Post'),
                 campusId: String(data.campusId || ''),
-                postType: data.postType,
-                plannedDate: String(data.plannedDate || ''),
-                status: data.status as PostStatus,
+                postType: (data.postType as PostType) || PostType.StaticGraphic,
+                plannedDate,
+                plannedTime,
+                postStatus: mapLegacyWorkflowStatus(data.postStatus ?? data.status),
                 captionNotes: String(data.captionNotes || ''),
                 actualPostingDate: String(data.actualPostingDate || ''),
-                attachmentUrl: String(data.attachmentUrl || ''),
-                attachmentStoragePath: String(data.attachmentStoragePath || ''),
-                attachmentName: String(data.attachmentName || ''),
+                postCreativeUrl: String(data.postCreativeUrl ?? data.attachmentUrl ?? ''),
+                postCreativeStoragePath: String(
+                  data.postCreativeStoragePath ?? data.attachmentStoragePath ?? ''
+                ),
+                postCreativeName: String(data.postCreativeName ?? data.attachmentName ?? ''),
+                postCreativeType:
+                  data.postCreativeType === 'video'
+                    ? 'video'
+                    : data.postCreativeUrl || data.attachmentUrl
+                    ? 'image'
+                    : (data.postCreativeType as CreativeMediaType) || '',
+                storyTitle: String(data.storyTitle || ''),
+                storyStatus: mapLegacyWorkflowStatus(data.storyStatus),
+                storyPlannedDate: String(data.storyPlannedDate || plannedDate),
+                storyPlannedTime: String(data.storyPlannedTime || plannedTime),
+                storyCaptionNotes: String(data.storyCaptionNotes || ''),
+                storyCreativeUrl: String(data.storyCreativeUrl || ''),
+                storyCreativeStoragePath: String(data.storyCreativeStoragePath || ''),
+                storyCreativeName: String(data.storyCreativeName || ''),
+                storyCreativeType:
+                  data.storyCreativeType === 'video'
+                    ? 'video'
+                    : data.storyCreativeUrl
+                    ? 'image'
+                    : '',
+                rescheduleCount: Number(data.rescheduleCount || 0),
                 pointsAwarded: Number(data.pointsAwarded || 0),
                 onTimeBonusAwarded: Boolean(data.onTimeBonusAwarded),
                 completedAtIso: String(data.completedAtIso || ''),
               };
             });
-            list.sort((a, b) => a.plannedDate.localeCompare(b.plannedDate));
+            list.sort((a, b) => {
+              const dateCmp = a.plannedDate.localeCompare(b.plannedDate);
+              if (dateCmp !== 0) return dateCmp;
+              return a.plannedTime.localeCompare(b.plannedTime);
+            });
             setPosts(list);
             markLoaded('posts');
           },
           (error) => handleFirestoreError(error, OperationType.LIST, postsPath)
         );
 
-        const trackingPath = `users/${uid}/dailyTracking`;
-        unsubTracking = onSnapshot(
-          query(collection(db, trackingPath), where('ownerId', '==', uid)),
+        const remindersPath = `workspaces/${WORKSPACE_ID}/reminders`;
+        unsubReminders = onSnapshot(
+          query(collection(db, remindersPath), where('workspaceId', '==', WORKSPACE_ID)),
           (snap) => {
-            const list: DailyTrackingRecord[] = snap.docs.map((d) => {
+            const list: ReminderLog[] = snap.docs.map((d) => {
               const data = d.data();
               return {
                 id: d.id,
-                ownerId: String(data.ownerId || uid),
-                date: String(data.date || ''),
+                workspaceId: String(data.workspaceId || WORKSPACE_ID),
                 postId: String(data.postId || ''),
-                plannedPostTitle: String(data.plannedPostTitle || ''),
+                postTitle: String(data.postTitle || ''),
                 campusId: String(data.campusId || ''),
-                trackingStatus: data.trackingStatus as DailyTrackingStatus,
-                plannedTime: String(data.plannedTime || ''),
-                actualTime: String(data.actualTime || ''),
-                reason: data.reason || '',
-                customReason: String(data.customReason || ''),
-                notes: String(data.notes || ''),
+                plannedDate: String(data.plannedDate || ''),
+                plannedTime: String(data.plannedTime || '10:00'),
+                slotKey: String(data.slotKey || ''),
+                sentAtIso: String(data.sentAtIso || ''),
+                channel: data.channel === 'browser+in-app' ? 'browser+in-app' : 'in-app',
+                postStatusAtSend: mapLegacyWorkflowStatus(data.postStatusAtSend),
+                storyStatusAtSend: mapLegacyWorkflowStatus(data.storyStatusAtSend),
+                storyIncluded: Boolean(data.storyIncluded),
+                message: String(data.message || ''),
               };
             });
-            list.sort((a, b) => b.date.localeCompare(a.date));
-            setDailyTracking(list);
-            markLoaded('tracking');
+            list.sort((a, b) => b.sentAtIso.localeCompare(a.sentAtIso));
+            setReminderLogs(list);
+            markLoaded('reminders');
           },
-          (error) => handleFirestoreError(error, OperationType.LIST, trackingPath)
+          (error) => handleFirestoreError(error, OperationType.LIST, remindersPath)
         );
       })
       .catch((err) => {
@@ -475,8 +817,8 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
           setLoadingData(false);
           showToast({
             type: 'error',
-            title: 'Connection Error',
-            message: 'Unable to sync with Cloud Firestore. Please reload.',
+            title: 'Sync Error',
+            message: 'Unable to sync workspace with Cloud Firestore.',
           });
         }
       });
@@ -487,9 +829,9 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       unsubCampuses?.();
       unsubTopics?.();
       unsubPosts?.();
-      unsubTracking?.();
+      unsubReminders?.();
     };
-  }, [authReady, user, ensureUserInitialized, showToast]);
+  }, [authReady, user, account, isApproved, ensureWorkspaceSeeded, showToast]);
 
   const campusMap = useMemo(() => {
     const map = new Map<string, Campus>();
@@ -508,29 +850,241 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     [posts, settings.rewardConfig]
   );
 
-  const signInWithGoogle = async () => {
+  const fireBrowserNotification = useCallback(
+    (title: string, body: string): boolean => {
+      if (
+        !settings.reminderSettings.browserNotifications ||
+        typeof window === 'undefined' ||
+        typeof Notification === 'undefined' ||
+        Notification.permission !== 'granted'
+      ) {
+        return false;
+      }
+      try {
+        new Notification(title, {
+          body,
+          icon: settings.logoUrl || undefined,
+          tag: `almiftah-reminder-${Date.now()}`,
+        });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [settings.reminderSettings.browserNotifications, settings.logoUrl]
+  );
+
+  const runReminderCheckNow = useCallback(async (): Promise<number> => {
+    if (!user || !isApproved || loadingData) return 0;
+    const due = evaluateDueReminders(
+      posts,
+      reminderLogs,
+      settings.reminderSettings,
+      new Date()
+    );
+    if (due.length === 0) return 0;
+
+    let sentCount = 0;
+    for (const candidate of due) {
+      if (processingSlotKeysRef.current.has(candidate.slotKey)) continue;
+      processingSlotKeysRef.current.add(candidate.slotKey);
+
+      const safeDocId = `${candidate.post.id}_${candidate.post.plannedDate}_${candidate.post.plannedTime.replace(':', '')}_${candidate.slotTime.replace(':', '')}`
+        .replace(/[^a-zA-Z0-9_-]/g, '_')
+        .slice(0, 128);
+
+      const docRef = doc(db, 'workspaces', WORKSPACE_ID, 'reminders', safeDocId);
+      try {
+        const existingSnap = await getDoc(docRef);
+        if (existingSnap.exists()) continue;
+
+        const browserSent = fireBrowserNotification(
+          `${settings.academyName} Reminder`,
+          candidate.message
+        );
+        const channel: ReminderLog['channel'] = browserSent ? 'browser+in-app' : 'in-app';
+
+        await setDoc(docRef, {
+          workspaceId: WORKSPACE_ID,
+          postId: candidate.post.id,
+          postTitle: candidate.post.title.slice(0, 160),
+          campusId: candidate.post.campusId,
+          plannedDate: candidate.post.plannedDate,
+          plannedTime: candidate.post.plannedTime,
+          slotKey: candidate.slotKey,
+          sentAtIso: new Date().toISOString(),
+          channel,
+          postStatusAtSend: candidate.post.postStatus,
+          storyStatusAtSend: candidate.post.storyStatus,
+          storyIncluded: candidate.storyIncluded,
+          message: candidate.message.slice(0, 500),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        sentCount++;
+      } catch (err) {
+        // Ignore if another client just wrote the same deterministic reminder slot
+        console.warn('Reminder slot log skipped:', err);
+      }
+    }
+
+    if (sentCount > 0) {
+      const first = due[0];
+      showToast({
+        type: 'reminder',
+        title:
+          sentCount === 1
+            ? 'Content Readiness Reminder'
+            : `${sentCount} Content Readiness Reminders`,
+        message: first.message,
+      });
+    }
+    return sentCount;
+  }, [
+    user,
+    isApproved,
+    loadingData,
+    posts,
+    reminderLogs,
+    settings.reminderSettings,
+    settings.academyName,
+    fireBrowserNotification,
+    showToast,
+  ]);
+
+  // Automatic 2-hour cadence reminder scheduler (runs on load, every 60s, and on tab focus)
+  useEffect(() => {
+    if (!isApproved || loadingData || !settings.reminderSettings.enabled) return;
+
+    const timer = window.setTimeout(() => {
+      void runReminderCheckNow();
+    }, 1200);
+
+    const intervalId = window.setInterval(() => {
+      void runReminderCheckNow();
+    }, 60_000);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        setNotificationPermission(getBrowserNotificationPermission());
+        void runReminderCheckNow();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      window.clearTimeout(timer);
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [isApproved, loadingData, settings.reminderSettings.enabled, runReminderCheckNow]);
+
+  const requestNotificationPermission = async (): Promise<NotificationPermissionState> => {
+    if (typeof window === 'undefined' || typeof Notification === 'undefined') {
+      setNotificationPermission('unsupported');
+      return 'unsupported';
+    }
+    const result = await Notification.requestPermission();
+    setNotificationPermission(result);
+    if (result === 'granted') {
+      showToast({
+        type: 'success',
+        title: 'Browser alerts enabled',
+        message: 'You will receive desktop/mobile alerts while this planner is open.',
+      });
+    } else if (result === 'denied') {
+      showToast({
+        type: 'error',
+        title: 'Browser alerts blocked',
+        message: 'Enable notifications in your browser site settings; in-app alerts remain active.',
+      });
+    }
+    return result;
+  };
+
+  const sendTestReminder = async () => {
+    if (!user || !isApproved) return;
+    const todayISO = getTodayISO();
+    const targetPost =
+      posts.find((p) => p.plannedDate === todayISO) ||
+      posts[0] ||
+      null;
+
+    const body = targetPost
+      ? `Test Alert: "${targetPost.title}" (${targetPost.plannedDate} at ${targetPost.plannedTime}) — Post: ${targetPost.postStatus}, Story: ${targetPost.storyStatus}.`
+      : 'Test Alert: Al Miftah Academy 2-hour reminder alerts are active.';
+
+    const browserSent = fireBrowserNotification(`${settings.academyName} — Test Reminder`, body);
+
+    if (targetPost) {
+      const testId = `test_${targetPost.id}_${Date.now()}`.slice(0, 128);
+      try {
+        await setDoc(doc(db, 'workspaces', WORKSPACE_ID, 'reminders', testId), {
+          workspaceId: WORKSPACE_ID,
+          postId: targetPost.id,
+          postTitle: targetPost.title.slice(0, 160),
+          campusId: targetPost.campusId,
+          plannedDate: targetPost.plannedDate || todayISO,
+          plannedTime: targetPost.plannedTime || '10:00',
+          slotKey: `manual-test-${Date.now()}`,
+          sentAtIso: new Date().toISOString(),
+          channel: browserSent ? 'browser+in-app' : 'in-app',
+          postStatusAtSend: targetPost.postStatus,
+          storyStatusAtSend: targetPost.storyStatus,
+          storyIncluded: true,
+          message: body.slice(0, 500),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, `workspaces/${WORKSPACE_ID}/reminders`);
+      }
+    }
+
+    showToast({
+      type: 'reminder',
+      title: 'Test reminder sent',
+      message: browserSent
+        ? 'Delivered via browser notification and in-app banner.'
+        : 'Delivered via in-app banner (enable browser permission for OS alerts).',
+    });
+  };
+
+  const deleteReminderLog = async (id: string) => {
+    if (!isAdmin) return;
+    try {
+      await deleteDoc(doc(db, 'workspaces', WORKSPACE_ID, 'reminders', id));
+      showToast({ type: 'success', title: 'Reminder log removed' });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `workspaces/${WORKSPACE_ID}/reminders/${id}`);
+    }
+  };
+
+  // Auth Methods
+  const signInWithGoogle = async (requestMessage?: string) => {
     setAuthLoading(true);
     setAuthError(null);
     setNeedsVerification(false);
+    if (requestMessage) {
+      pendingMetaRef.current = { requestMessage };
+    }
     try {
       const cred = await signInWithPopup(auth, googleProvider);
-      if (!isAuthorizedAdminEmail(cred.user.email)) {
-        await signOut(auth);
-        setAuthError(
-          `Access denied: Only the authorized administrator (${ADMIN_EMAIL}) can sign in.`
-        );
-        return;
+      if (cred.user.email && requestMessage) {
+        try {
+          localStorage.setItem(
+            PENDING_REQUEST_CACHE_KEY,
+            JSON.stringify({ email: cred.user.email, requestMessage })
+          );
+        } catch {
+          // Ignore
+        }
       }
-      showToast({
-        type: 'success',
-        title: 'Welcome back, Admin',
-        message: 'Al Miftah Academy planner synced with Cloud Firestore.',
-      });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to complete Google sign-in.';
       setAuthError(
         msg.includes('popup-closed-by-user')
-          ? 'Sign-in popup was closed before completing login.'
+          ? 'Sign-in popup was closed before completing.'
           : msg
       );
     } finally {
@@ -542,38 +1096,71 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     setAuthLoading(true);
     setAuthError(null);
     setNeedsVerification(false);
-    const trimmedEmail = email.trim();
-
-    if (!isAuthorizedAdminEmail(trimmedEmail)) {
-      setAuthLoading(false);
-      setAuthError(
-        `Access denied: Only the authorized administrator (${ADMIN_EMAIL}) is permitted.`
-      );
-      return;
-    }
-
     try {
-      const cred = await signInWithEmailAndPassword(auth, trimmedEmail, password);
+      const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
       if (!cred.user.emailVerified) {
         setNeedsVerification(true);
         setAuthError(
-          'Email verification required before accessing Firestore. Use the button below to send a verification email.'
+          'Please verify your email address using the link sent to your inbox before continuing.'
         );
-        return;
       }
-      showToast({
-        type: 'success',
-        title: 'Signed in as Administrator',
-        message: 'Your academy workspace is synced with Cloud Firestore.',
-      });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Sign-in failed.';
       if (msg.includes('auth/invalid-credential') || msg.includes('auth/wrong-password')) {
-        setAuthError('Invalid admin email or password. Please check your credentials.');
+        setAuthError('Invalid email or password. Please check your credentials.');
       } else if (msg.includes('auth/operation-not-allowed')) {
         setAuthError(
-          'Email/Password sign-in is not enabled in Firebase Console yet. Use Google Sign-In or enable Email/Password under Authentication > Sign-in method.'
+          'Email/Password sign-in is not enabled in Firebase Authentication yet. Enable it in Firebase Console or use Google Sign-In.'
         );
+      } else {
+        setAuthError(msg);
+      }
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const requestAccessWithEmail = async ({
+    displayName,
+    email,
+    password,
+    requestMessage = '',
+  }: RequestAccessEmailInput) => {
+    setAuthLoading(true);
+    setAuthError(null);
+    setNeedsVerification(false);
+    const cleanName = displayName.trim().slice(0, 100);
+    const cleanEmail = email.trim();
+    const cleanMsg = requestMessage.trim().slice(0, 300);
+
+    pendingMetaRef.current = { displayName: cleanName, requestMessage: cleanMsg };
+    try {
+      localStorage.setItem(
+        PENDING_REQUEST_CACHE_KEY,
+        JSON.stringify({ email: cleanEmail, displayName: cleanName, requestMessage: cleanMsg })
+      );
+    } catch {
+      // Ignore
+    }
+
+    try {
+      const cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
+      if (cleanName) {
+        await updateProfile(cred.user, { displayName: cleanName });
+      }
+      await sendEmailVerification(cred.user);
+      setNeedsVerification(true);
+      showToast({
+        type: 'success',
+        title: 'Verification email sent',
+        message: 'Verify your email, then click "I have verified" to submit your approval request.',
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to submit access request.';
+      if (msg.includes('auth/email-already-in-use')) {
+        setAuthError('An account with this email already exists. Please switch to Sign In.');
+      } else if (msg.includes('auth/weak-password')) {
+        setAuthError('Please choose a stronger password (at least 6 characters).');
       } else {
         setAuthError(msg);
       }
@@ -589,14 +1176,59 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       showToast({
         type: 'success',
         title: 'Verification email sent',
-        message: `Check ${auth.currentUser.email} and reload after verifying.`,
+        message: `Check ${auth.currentUser.email} and click the verification link.`,
       });
     } catch (err) {
       showToast({
         type: 'error',
-        title: 'Unable to send verification email',
+        title: 'Unable to send email',
         message: err instanceof Error ? err.message : 'Please try again shortly.',
       });
+    }
+  };
+
+  const refreshAuthSession = async () => {
+    if (!auth.currentUser) return;
+    setAuthLoading(true);
+    try {
+      await auth.currentUser.reload();
+      await auth.currentUser.getIdToken(true);
+      const refreshed = auth.currentUser;
+      setUser(refreshed);
+      if (refreshed.emailVerified) {
+        setNeedsVerification(false);
+        setAuthError(null);
+        const ensured = await ensureUserAccountDoc(refreshed);
+        setAccount(ensured);
+      } else {
+        showToast({
+          type: 'error',
+          title: 'Email not verified yet',
+          message: 'Please click the link in your verification email first.',
+        });
+      }
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Could not refresh verification status.');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const updateOwnPendingRequest = async (displayName: string, requestMessage: string) => {
+    if (!user || !account || account.approvalStatus !== 'pending') return;
+    try {
+      await updateDoc(doc(db, 'users', user.uid), {
+        displayName: displayName.trim().slice(0, 100) || account.displayName,
+        requestMessage: requestMessage.trim().slice(0, 300),
+        updatedAt: serverTimestamp(),
+      });
+      showToast({
+        type: 'success',
+        title: 'Request note updated',
+        message: 'The academy administrator will review your request.',
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `users/${user.uid}`);
     }
   };
 
@@ -606,7 +1238,6 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       showToast({
         type: 'success',
         title: 'Signed out securely',
-        message: 'All academy records remain safely saved in Firestore.',
       });
     } catch (err) {
       showToast({
@@ -617,12 +1248,150 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  // Admin Approval Controls
+  const approveUser = async (uid: string, permissions: UserPermissions) => {
+    if (!isAdmin || !account) return;
+    try {
+      await updateDoc(doc(db, 'users', uid), {
+        approvalStatus: 'approved',
+        permissions,
+        reviewedBy: account.email,
+        reviewedAtIso: new Date().toISOString(),
+        updatedAt: serverTimestamp(),
+      });
+      showToast({ type: 'success', title: 'User approved & access granted' });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `users/${uid}`);
+    }
+  };
+
+  const rejectUser = async (uid: string) => {
+    if (!isAdmin || !account) return;
+    try {
+      await updateDoc(doc(db, 'users', uid), {
+        approvalStatus: 'rejected',
+        permissions: {
+          canCreateEditPosts: false,
+          canDeletePosts: false,
+          canManageSettings: false,
+        },
+        reviewedBy: account.email,
+        reviewedAtIso: new Date().toISOString(),
+        updatedAt: serverTimestamp(),
+      });
+      showToast({ type: 'success', title: 'Access request rejected' });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `users/${uid}`);
+    }
+  };
+
+  const setUserDisabled = async (uid: string, disabled: boolean) => {
+    if (!isAdmin || !account) return;
+    try {
+      await updateDoc(doc(db, 'users', uid), {
+        approvalStatus: disabled ? 'disabled' : 'approved',
+        reviewedBy: account.email,
+        reviewedAtIso: new Date().toISOString(),
+        updatedAt: serverTimestamp(),
+      });
+      showToast({
+        type: 'success',
+        title: disabled ? 'User account disabled' : 'User account re-enabled',
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `users/${uid}`);
+    }
+  };
+
+  const updateUserPermissions = async (uid: string, permissions: UserPermissions) => {
+    if (!isAdmin || !account) return;
+    try {
+      await updateDoc(doc(db, 'users', uid), {
+        permissions,
+        reviewedBy: account.email,
+        reviewedAtIso: new Date().toISOString(),
+        updatedAt: serverTimestamp(),
+      });
+      showToast({ type: 'success', title: 'User permissions updated' });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `users/${uid}`);
+    }
+  };
+
+  const updateUserRole = async (uid: string, role: UserRole) => {
+    if (!isAdmin || !account) return;
+    try {
+      await updateDoc(doc(db, 'users', uid), {
+        role,
+        ...(role === 'admin'
+          ? {
+              approvalStatus: 'approved',
+              permissions: {
+                canCreateEditPosts: true,
+                canDeletePosts: true,
+                canManageSettings: true,
+              },
+            }
+          : {}),
+        reviewedBy: account.email,
+        reviewedAtIso: new Date().toISOString(),
+        updatedAt: serverTimestamp(),
+      });
+      showToast({ type: 'success', title: `Role updated to ${role}` });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `users/${uid}`);
+    }
+  };
+
+  const removeUserAccount = async (uid: string) => {
+    if (!isAdmin || !user || uid === user.uid) return;
+    try {
+      await deleteDoc(doc(db, 'users', uid));
+      showToast({ type: 'success', title: 'User account removed' });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `users/${uid}`);
+    }
+  };
+
+  // Storage Helpers
+  const removeStorageFile = async (storagePath: string) => {
+    if (!storagePath) return;
+    try {
+      await deleteObject(ref(storage, storagePath));
+    } catch {
+      // Ignore missing objects
+    }
+  };
+
+  const uploadCreativeMedia: PlannerContextValue['uploadCreativeMedia'] = async (file, target) => {
+    if (!user || !canEditPosts) {
+      throw new Error('You do not have permission to upload media.');
+    }
+    const isImage = file.type.startsWith('image/');
+    const isVideo = file.type.startsWith('video/');
+    if (!isImage && !isVideo) {
+      throw new Error('Creative must be an image (PNG, JPG, WebP) or video (MP4, MOV, WebM).');
+    }
+    if (file.size > 25 * 1024 * 1024) {
+      throw new Error('Creative file must be under 25 MB.');
+    }
+
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 60);
+    const storagePath = `creatives/${WORKSPACE_ID}/${target}_${Date.now()}_${safeName}`;
+    const storageRef = ref(storage, storagePath);
+    await uploadBytes(storageRef, file, { contentType: file.type });
+    const url = await getDownloadURL(storageRef);
+
+    return {
+      url,
+      storagePath,
+      fileName: file.name.slice(0, 160),
+      mediaType: isVideo ? 'video' : 'image',
+    };
+  };
+
   const maybeCelebrateCompletion = useCallback(
-    (
-      simulatedNextPosts: ContentPost[],
-      pointsEarned: number,
-      onTimeBonus: boolean
-    ) => {
+    (simulatedNextPosts: ContentPost[], pointsEarned: number, onTimeBonus: boolean) => {
       const prevRewards = rewards;
       const nextRewards = computeRewardsSummary(simulatedNextPosts, settings.rewardConfig);
 
@@ -639,57 +1408,27 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
         showToast({
           type: 'celebrate',
           title: `Milestone Reached: ${highlight}!`,
-          message: `+${pointsEarned} pts earned${onTimeBonus ? ' (includes on-time bonus)' : ''}.`,
+          message: `+${pointsEarned} pts earned${onTimeBonus ? ' (on-time bonus included)' : ''}.`,
         });
       } else {
         showToast({
           type: 'celebrate',
-          title: `Post Completed! +${pointsEarned} pts`,
+          title: `Post Published! +${pointsEarned} pts`,
           message: onTimeBonus
-            ? 'Completed on time — bonus points awarded!'
-            : 'Keep up the steady momentum across your campuses.',
+            ? 'Published on time — bonus points awarded!'
+            : 'Great momentum across Al Miftah Academy.',
         });
       }
     },
     [rewards, settings.rewardConfig, showToast]
   );
 
-  const removeStorageFile = async (storagePath: string) => {
-    if (!storagePath) return;
-    try {
-      await deleteObject(ref(storage, storagePath));
-    } catch {
-      // Ignore missing objects
-    }
-  };
-
-  const uploadPostAttachment = async (file: File) => {
-    if (!user) throw new Error('Must be signed in');
-    if (!file.type.startsWith('image/')) {
-      throw new Error('Attachment must be a valid image (PNG, JPG, WebP, or GIF).');
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      throw new Error('Creative attachment must be under 5 MB.');
-    }
-    const uid = user.uid;
-    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 60);
-    const storagePath = `attachments/${uid}/post_${Date.now()}_${safeName}`;
-    const storageRef = ref(storage, storagePath);
-    await uploadBytes(storageRef, file, { contentType: file.type });
-    const attachmentUrl = await getDownloadURL(storageRef);
-    return {
-      attachmentUrl,
-      attachmentStoragePath: storagePath,
-      attachmentName: file.name.slice(0, 160),
-    };
-  };
-
+  // Content Post + Story CRUD
   const addPost: PlannerContextValue['addPost'] = async (data) => {
-    if (!user) return;
-    const uid = user.uid;
-    const newRef = doc(collection(db, 'users', uid, 'posts'));
+    if (!user || !canEditPosts) return;
+    const newRef = doc(collection(db, 'workspaces', WORKSPACE_ID, 'posts'));
 
-    const isDone = data.status === PostStatus.PostDone;
+    const isDone = isPublishedStatus(data.postStatus);
     const effectiveActual = isDone
       ? data.actualPostingDate || data.plannedDate || getTodayISO()
       : data.actualPostingDate;
@@ -701,17 +1440,31 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     const completedAtIso = isDone ? new Date().toISOString() : '';
 
     const payload = {
-      ownerId: uid,
+      workspaceId: WORKSPACE_ID,
+      createdBy: user.uid,
       topicId: data.topicId,
+      title: data.title.trim().slice(0, 160) || 'Untitled Post',
       campusId: data.campusId,
       postType: data.postType,
       plannedDate: data.plannedDate,
-      status: data.status,
+      plannedTime: data.plannedTime || '10:00',
+      postStatus: data.postStatus,
       captionNotes: data.captionNotes.trim().slice(0, 2000),
       actualPostingDate: effectiveActual,
-      attachmentUrl: data.attachmentUrl || '',
-      attachmentStoragePath: data.attachmentStoragePath || '',
-      attachmentName: (data.attachmentName || '').slice(0, 160),
+      postCreativeUrl: data.postCreativeUrl || '',
+      postCreativeStoragePath: data.postCreativeStoragePath || '',
+      postCreativeName: (data.postCreativeName || '').slice(0, 160),
+      postCreativeType: data.postCreativeType || '',
+      storyTitle: (data.storyTitle || '').trim().slice(0, 160),
+      storyStatus: data.storyStatus,
+      storyPlannedDate: data.storyPlannedDate || data.plannedDate,
+      storyPlannedTime: data.storyPlannedTime || data.plannedTime || '11:00',
+      storyCaptionNotes: (data.storyCaptionNotes || '').trim().slice(0, 1500),
+      storyCreativeUrl: data.storyCreativeUrl || '',
+      storyCreativeStoragePath: data.storyCreativeStoragePath || '',
+      storyCreativeName: (data.storyCreativeName || '').slice(0, 160),
+      storyCreativeType: data.storyCreativeType || '',
+      rescheduleCount: 0,
       pointsAwarded: Math.min(1000, Math.max(0, Math.round(rewardResult.pointsAwarded))),
       onTimeBonusAwarded: rewardResult.onTimeBonusAwarded,
       completedAtIso,
@@ -727,38 +1480,53 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       } else {
         showToast({
           type: 'success',
-          title: 'Post saved to planner',
-          message: `Scheduled for ${data.plannedDate}.`,
+          title: 'Scheduled post & story saved',
+          message: `Planned for ${payload.plannedDate} at ${payload.plannedTime}.`,
         });
       }
     } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, `users/${uid}/posts/${newRef.id}`);
+      handleFirestoreError(
+        error,
+        OperationType.CREATE,
+        `workspaces/${WORKSPACE_ID}/posts/${newRef.id}`
+      );
     }
   };
 
   const updatePost: PlannerContextValue['updatePost'] = async (id, updates) => {
-    if (!user) return;
-    const uid = user.uid;
+    if (!user || !canEditPosts) return;
     const existingPost = posts.find((p) => p.id === id);
     if (!existingPost) return;
 
-    const nextStatus = updates.status ?? existingPost.status;
+    const nextPostStatus = updates.postStatus ?? existingPost.postStatus;
     const nextPlannedDate = updates.plannedDate ?? existingPost.plannedDate;
+    const nextPlannedTime = updates.plannedTime ?? existingPost.plannedTime;
     let nextActualDate =
       updates.actualPostingDate !== undefined
         ? updates.actualPostingDate
         : existingPost.actualPostingDate;
 
+    const scheduleChanged =
+      nextPlannedDate !== existingPost.plannedDate ||
+      nextPlannedTime !== existingPost.plannedTime;
+
+    const nextRescheduleCount =
+      updates.rescheduleCount !== undefined
+        ? updates.rescheduleCount
+        : scheduleChanged
+        ? existingPost.rescheduleCount + 1
+        : existingPost.rescheduleCount;
+
     let pointsAwarded = existingPost.pointsAwarded;
     let onTimeBonusAwarded = existingPost.onTimeBonusAwarded;
     let completedAtIso = existingPost.completedAtIso;
 
-    const transitionedToDone =
-      nextStatus === PostStatus.PostDone && existingPost.status !== PostStatus.PostDone;
-    const transitionedOutOfDone =
-      nextStatus !== PostStatus.PostDone && existingPost.status === PostStatus.PostDone;
+    const transitionedToPublished =
+      isPublishedStatus(nextPostStatus) && !isPublishedStatus(existingPost.postStatus);
+    const transitionedOutOfPublished =
+      !isPublishedStatus(nextPostStatus) && isPublishedStatus(existingPost.postStatus);
 
-    if (transitionedToDone) {
+    if (transitionedToPublished) {
       if (!nextActualDate) {
         nextActualDate = nextPlannedDate || getTodayISO();
       }
@@ -770,16 +1538,17 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       pointsAwarded = Math.min(1000, Math.max(0, Math.round(calc.pointsAwarded)));
       onTimeBonusAwarded = calc.onTimeBonusAwarded;
       completedAtIso = new Date().toISOString();
-    } else if (transitionedOutOfDone) {
+    } else if (transitionedOutOfPublished) {
       pointsAwarded = 0;
       onTimeBonusAwarded = false;
       completedAtIso = '';
     }
 
-    const postRef = doc(db, 'users', uid, 'posts', id);
+    const postRef = doc(db, 'workspaces', WORKSPACE_ID, 'posts', id);
     const updatePayload: Record<string, unknown> = {
-      status: nextStatus,
+      postStatus: nextPostStatus,
       actualPostingDate: nextActualDate,
+      rescheduleCount: Math.min(1000, Math.max(0, nextRescheduleCount)),
       pointsAwarded,
       onTimeBonusAwarded,
       completedAtIso,
@@ -787,29 +1556,78 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     };
 
     if (updates.topicId !== undefined) updatePayload.topicId = updates.topicId;
+    if (updates.title !== undefined) {
+      updatePayload.title = updates.title.trim().slice(0, 160) || existingPost.title;
+    }
     if (updates.campusId !== undefined) updatePayload.campusId = updates.campusId;
     if (updates.postType !== undefined) updatePayload.postType = updates.postType;
     if (updates.plannedDate !== undefined) updatePayload.plannedDate = updates.plannedDate;
+    if (updates.plannedTime !== undefined) updatePayload.plannedTime = updates.plannedTime;
     if (updates.captionNotes !== undefined) {
       updatePayload.captionNotes = updates.captionNotes.trim().slice(0, 2000);
     }
-    if (updates.attachmentUrl !== undefined) updatePayload.attachmentUrl = updates.attachmentUrl;
-    if (updates.attachmentStoragePath !== undefined) {
-      updatePayload.attachmentStoragePath = updates.attachmentStoragePath;
+    if (updates.postCreativeUrl !== undefined) updatePayload.postCreativeUrl = updates.postCreativeUrl;
+    if (updates.postCreativeStoragePath !== undefined) {
+      updatePayload.postCreativeStoragePath = updates.postCreativeStoragePath;
     }
-    if (updates.attachmentName !== undefined) {
-      updatePayload.attachmentName = updates.attachmentName.slice(0, 160);
+    if (updates.postCreativeName !== undefined) {
+      updatePayload.postCreativeName = updates.postCreativeName.slice(0, 160);
+    }
+    if (updates.postCreativeType !== undefined) {
+      updatePayload.postCreativeType = updates.postCreativeType;
+    }
+    if (updates.storyTitle !== undefined) {
+      updatePayload.storyTitle = updates.storyTitle.trim().slice(0, 160);
+    }
+    if (updates.storyStatus !== undefined) updatePayload.storyStatus = updates.storyStatus;
+    if (updates.storyPlannedDate !== undefined) {
+      updatePayload.storyPlannedDate = updates.storyPlannedDate;
+    }
+    if (updates.storyPlannedTime !== undefined) {
+      updatePayload.storyPlannedTime = updates.storyPlannedTime;
+    }
+    if (updates.storyCaptionNotes !== undefined) {
+      updatePayload.storyCaptionNotes = updates.storyCaptionNotes.trim().slice(0, 1500);
+    }
+    if (updates.storyCreativeUrl !== undefined) {
+      updatePayload.storyCreativeUrl = updates.storyCreativeUrl;
+    }
+    if (updates.storyCreativeStoragePath !== undefined) {
+      updatePayload.storyCreativeStoragePath = updates.storyCreativeStoragePath;
+    }
+    if (updates.storyCreativeName !== undefined) {
+      updatePayload.storyCreativeName = updates.storyCreativeName.slice(0, 160);
+    }
+    if (updates.storyCreativeType !== undefined) {
+      updatePayload.storyCreativeType = updates.storyCreativeType;
     }
 
     try {
       await updateDoc(postRef, updatePayload);
-      if (transitionedToDone) {
+
+      // Clean up replaced storage objects after successful Firestore save
+      if (
+        updates.postCreativeStoragePath !== undefined &&
+        existingPost.postCreativeStoragePath &&
+        updates.postCreativeStoragePath !== existingPost.postCreativeStoragePath
+      ) {
+        await removeStorageFile(existingPost.postCreativeStoragePath);
+      }
+      if (
+        updates.storyCreativeStoragePath !== undefined &&
+        existingPost.storyCreativeStoragePath &&
+        updates.storyCreativeStoragePath !== existingPost.storyCreativeStoragePath
+      ) {
+        await removeStorageFile(existingPost.storyCreativeStoragePath);
+      }
+
+      if (transitionedToPublished) {
         const simulated = posts.map((p) =>
           p.id === id
             ? {
                 ...p,
                 ...updates,
-                status: nextStatus,
+                postStatus: nextPostStatus,
                 actualPostingDate: nextActualDate,
                 pointsAwarded,
                 onTimeBonusAwarded,
@@ -818,137 +1636,54 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
             : p
         );
         maybeCelebrateCompletion(simulated, pointsAwarded, onTimeBonusAwarded);
-      } else if (transitionedOutOfDone) {
+      } else if (scheduleChanged) {
         showToast({
           type: 'success',
-          title: 'Status updated',
-          message: 'Points and achievements updated automatically.',
+          title: 'Schedule updated',
+          message: `Moved to ${nextPlannedDate} at ${nextPlannedTime}. Reminders adjusted.`,
         });
       } else {
         showToast({ type: 'success', title: 'Changes saved' });
       }
     } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `users/${uid}/posts/${id}`);
-    }
-  };
-
-  const deletePost: PlannerContextValue['deletePost'] = async (id) => {
-    if (!user) return;
-    const uid = user.uid;
-    const target = posts.find((p) => p.id === id);
-    try {
-      if (target?.attachmentStoragePath) {
-        await removeStorageFile(target.attachmentStoragePath);
-      }
-      await deleteDoc(doc(db, 'users', uid, 'posts', id));
-      showToast({
-        type: 'success',
-        title: 'Post deleted',
-        message:
-          target?.status === PostStatus.PostDone
-            ? 'Points and achievements were recalculated.'
-            : undefined,
-      });
-    } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, `users/${uid}/posts/${id}`);
-    }
-  };
-
-  const addTrackingRecord: PlannerContextValue['addTrackingRecord'] = async (data) => {
-    if (!user) return;
-    const uid = user.uid;
-    const newRef = doc(collection(db, 'users', uid, 'dailyTracking'));
-    const payload = {
-      ownerId: uid,
-      date: data.date,
-      postId: data.postId || '',
-      plannedPostTitle: data.plannedPostTitle.trim().slice(0, 160),
-      campusId: data.campusId || '',
-      trackingStatus: data.trackingStatus,
-      plannedTime: data.plannedTime || '',
-      actualTime: data.actualTime || '',
-      reason: data.trackingStatus === DailyTrackingStatus.NotPosted ? data.reason : '',
-      customReason:
-        data.trackingStatus === DailyTrackingStatus.NotPosted && data.reason === 'Other'
-          ? data.customReason.trim().slice(0, 200)
-          : '',
-      notes: data.notes.trim().slice(0, 1500),
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    };
-
-    try {
-      await setDoc(newRef, payload);
-      showToast({
-        type: 'success',
-        title: 'Daily tracking saved',
-        message: `Logged "${payload.plannedPostTitle}" for ${payload.date}.`,
-      });
-    } catch (error) {
       handleFirestoreError(
         error,
-        OperationType.CREATE,
-        `users/${uid}/dailyTracking/${newRef.id}`
+        OperationType.UPDATE,
+        `workspaces/${WORKSPACE_ID}/posts/${id}`
       );
     }
   };
 
-  const updateTrackingRecord: PlannerContextValue['updateTrackingRecord'] = async (
-    id,
-    updates
-  ) => {
-    if (!user) return;
-    const uid = user.uid;
-    const existingRec = dailyTracking.find((r) => r.id === id);
-    if (!existingRec) return;
-
-    const merged = { ...existingRec, ...updates };
-    const cleanReason =
-      merged.trackingStatus === DailyTrackingStatus.NotPosted ? merged.reason : '';
-    const cleanCustomReason =
-      merged.trackingStatus === DailyTrackingStatus.NotPosted && cleanReason === 'Other'
-        ? merged.customReason.trim().slice(0, 200)
-        : '';
-
-    const payload = {
-      date: merged.date,
-      postId: merged.postId || '',
-      plannedPostTitle: merged.plannedPostTitle.trim().slice(0, 160),
-      campusId: merged.campusId || '',
-      trackingStatus: merged.trackingStatus,
-      plannedTime: merged.plannedTime || '',
-      actualTime: merged.actualTime || '',
-      reason: cleanReason,
-      customReason: cleanCustomReason,
-      notes: merged.notes.trim().slice(0, 1500),
-      updatedAt: serverTimestamp(),
-    };
-
+  const deletePost: PlannerContextValue['deletePost'] = async (id) => {
+    if (!user || !canDeletePosts) return;
+    const target = posts.find((p) => p.id === id);
     try {
-      await updateDoc(doc(db, 'users', uid, 'dailyTracking', id), payload);
-      showToast({ type: 'success', title: 'Tracking record updated' });
+      if (target?.postCreativeStoragePath) {
+        await removeStorageFile(target.postCreativeStoragePath);
+      }
+      if (target?.storyCreativeStoragePath) {
+        await removeStorageFile(target.storyCreativeStoragePath);
+      }
+      await deleteDoc(doc(db, 'workspaces', WORKSPACE_ID, 'posts', id));
+      showToast({
+        type: 'success',
+        title: 'Post & story deleted',
+      });
     } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `users/${uid}/dailyTracking/${id}`);
+      handleFirestoreError(
+        error,
+        OperationType.DELETE,
+        `workspaces/${WORKSPACE_ID}/posts/${id}`
+      );
     }
   };
 
-  const deleteTrackingRecord: PlannerContextValue['deleteTrackingRecord'] = async (id) => {
-    if (!user) return;
-    const uid = user.uid;
-    try {
-      await deleteDoc(doc(db, 'users', uid, 'dailyTracking', id));
-      showToast({ type: 'success', title: 'Tracking record deleted' });
-    } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, `users/${uid}/dailyTracking/${id}`);
-    }
-  };
-
+  // Campuses & Topics
   const addCampus: PlannerContextValue['addCampus'] = async (data) => {
-    if (!user) throw new Error('Must be signed in');
-    const uid = user.uid;
-    const newRef = doc(collection(db, 'users', uid, 'campuses'));
+    if (!user || !canManageSettings) throw new Error('Insufficient permissions');
+    const newRef = doc(collection(db, 'workspaces', WORKSPACE_ID, 'campuses'));
     const clean = {
-      ownerId: uid,
+      workspaceId: WORKSPACE_ID,
       name: data.name.trim().slice(0, 80),
       code: data.code.trim().slice(0, 20),
       location: data.location.trim().slice(0, 120),
@@ -963,13 +1698,16 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       showToast({ type: 'success', title: `Campus "${clean.name}" added` });
       return { id: newRef.id, ...clean };
     } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, `users/${uid}/campuses/${newRef.id}`);
+      handleFirestoreError(
+        error,
+        OperationType.CREATE,
+        `workspaces/${WORKSPACE_ID}/campuses/${newRef.id}`
+      );
     }
   };
 
   const updateCampus: PlannerContextValue['updateCampus'] = async (id, updates) => {
-    if (!user) return;
-    const uid = user.uid;
+    if (!user || !canManageSettings) return;
     const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
     if (updates.name !== undefined) payload.name = updates.name.trim().slice(0, 80);
     if (updates.code !== undefined) payload.code = updates.code.trim().slice(0, 20);
@@ -977,22 +1715,25 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     if (updates.color !== undefined) payload.color = updates.color;
 
     try {
-      await updateDoc(doc(db, 'users', uid, 'campuses', id), payload);
+      await updateDoc(doc(db, 'workspaces', WORKSPACE_ID, 'campuses', id), payload);
       showToast({ type: 'success', title: 'Campus updated' });
     } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `users/${uid}/campuses/${id}`);
+      handleFirestoreError(
+        error,
+        OperationType.UPDATE,
+        `workspaces/${WORKSPACE_ID}/campuses/${id}`
+      );
     }
   };
 
   const deleteCampus: PlannerContextValue['deleteCampus'] = async (id, fallbackCampusId) => {
-    if (!user) return;
-    const uid = user.uid;
+    if (!user || !canManageSettings) return;
     const linked = posts.filter((p) => p.campusId === id);
 
     try {
       const batch = writeBatch(db);
       linked.forEach((p) => {
-        const postRef = doc(db, 'users', uid, 'posts', p.id);
+        const postRef = doc(db, 'workspaces', WORKSPACE_ID, 'posts', p.id);
         if (fallbackCampusId) {
           batch.update(postRef, {
             campusId: fallbackCampusId,
@@ -1002,20 +1743,23 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
           batch.delete(postRef);
         }
       });
-      batch.delete(doc(db, 'users', uid, 'campuses', id));
+      batch.delete(doc(db, 'workspaces', WORKSPACE_ID, 'campuses', id));
       await batch.commit();
       showToast({ type: 'success', title: 'Campus removed' });
     } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, `users/${uid}/campuses/${id}`);
+      handleFirestoreError(
+        error,
+        OperationType.DELETE,
+        `workspaces/${WORKSPACE_ID}/campuses/${id}`
+      );
     }
   };
 
   const addTopic: PlannerContextValue['addTopic'] = async (data) => {
-    if (!user) throw new Error('Must be signed in');
-    const uid = user.uid;
-    const newRef = doc(collection(db, 'users', uid, 'topics'));
+    if (!user || !canManageSettings) throw new Error('Insufficient permissions');
+    const newRef = doc(collection(db, 'workspaces', WORKSPACE_ID, 'topics'));
     const clean = {
-      ownerId: uid,
+      workspaceId: WORKSPACE_ID,
       name: data.name.trim().slice(0, 80),
       category: data.category.trim().slice(0, 50) || 'General',
       color: data.color,
@@ -1029,13 +1773,16 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       showToast({ type: 'success', title: `Topic "${clean.name}" added` });
       return { id: newRef.id, ...clean };
     } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, `users/${uid}/topics/${newRef.id}`);
+      handleFirestoreError(
+        error,
+        OperationType.CREATE,
+        `workspaces/${WORKSPACE_ID}/topics/${newRef.id}`
+      );
     }
   };
 
   const updateTopic: PlannerContextValue['updateTopic'] = async (id, updates) => {
-    if (!user) return;
-    const uid = user.uid;
+    if (!user || !canManageSettings) return;
     const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
     if (updates.name !== undefined) payload.name = updates.name.trim().slice(0, 80);
     if (updates.category !== undefined) {
@@ -1044,22 +1791,25 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     if (updates.color !== undefined) payload.color = updates.color;
 
     try {
-      await updateDoc(doc(db, 'users', uid, 'topics', id), payload);
+      await updateDoc(doc(db, 'workspaces', WORKSPACE_ID, 'topics', id), payload);
       showToast({ type: 'success', title: 'Topic updated' });
     } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `users/${uid}/topics/${id}`);
+      handleFirestoreError(
+        error,
+        OperationType.UPDATE,
+        `workspaces/${WORKSPACE_ID}/topics/${id}`
+      );
     }
   };
 
   const deleteTopic: PlannerContextValue['deleteTopic'] = async (id, fallbackTopicId) => {
-    if (!user) return;
-    const uid = user.uid;
+    if (!user || !canManageSettings) return;
     const linked = posts.filter((p) => p.topicId === id);
 
     try {
       const batch = writeBatch(db);
       linked.forEach((p) => {
-        const postRef = doc(db, 'users', uid, 'posts', p.id);
+        const postRef = doc(db, 'workspaces', WORKSPACE_ID, 'posts', p.id);
         if (fallbackTopicId) {
           batch.update(postRef, {
             topicId: fallbackTopicId,
@@ -1069,37 +1819,28 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
           batch.delete(postRef);
         }
       });
-      batch.delete(doc(db, 'users', uid, 'topics', id));
+      batch.delete(doc(db, 'workspaces', WORKSPACE_ID, 'topics', id));
       await batch.commit();
       showToast({ type: 'success', title: 'Topic removed' });
     } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, `users/${uid}/topics/${id}`);
+      handleFirestoreError(
+        error,
+        OperationType.DELETE,
+        `workspaces/${WORKSPACE_ID}/topics/${id}`
+      );
     }
   };
 
-  const saveWorkspaceSettings: PlannerContextValue['saveWorkspaceSettings'] = async (
-    updates
-  ) => {
-    if (!user) return;
-    const uid = user.uid;
+  // Settings & Branding
+  const saveWorkspaceSettings: PlannerContextValue['saveWorkspaceSettings'] = async (updates) => {
+    if (!user || !canManageSettings) return;
     const merged: WorkspaceSettings = {
       ...settings,
       ...updates,
-      ownerId: uid,
+      workspaceId: WORKSPACE_ID,
       academyName:
         (updates.academyName ?? settings.academyName).trim().slice(0, 100) || 'Al Miftah Academy',
       tagline: (updates.tagline ?? settings.tagline).trim().slice(0, 160),
-      statusLabels: {
-        Planned:
-          (updates.statusLabels?.Planned ?? settings.statusLabels.Planned).trim().slice(0, 40) ||
-          'Planned',
-        PostDone:
-          (updates.statusLabels?.PostDone ?? settings.statusLabels.PostDone).trim().slice(0, 40) ||
-          'Post Done',
-        NotProper:
-          (updates.statusLabels?.NotProper ?? settings.statusLabels.NotProper).trim().slice(0, 40) ||
-          'Not Proper',
-      },
       rewardConfig: {
         pointsPerCompletion: Math.min(
           500,
@@ -1136,10 +1877,29 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
           )
         ),
       },
+      reminderSettings: {
+        enabled: updates.reminderSettings?.enabled ?? settings.reminderSettings.enabled,
+        intervalHours: Math.min(
+          12,
+          Math.max(
+            1,
+            Math.round(
+              updates.reminderSettings?.intervalHours ?? settings.reminderSettings.intervalHours
+            )
+          )
+        ),
+        quietHoursStart:
+          updates.reminderSettings?.quietHoursStart ?? settings.reminderSettings.quietHoursStart,
+        quietHoursEnd:
+          updates.reminderSettings?.quietHoursEnd ?? settings.reminderSettings.quietHoursEnd,
+        browserNotifications:
+          updates.reminderSettings?.browserNotifications ??
+          settings.reminderSettings.browserNotifications,
+      },
     };
 
     try {
-      await updateDoc(doc(db, 'users', uid, 'settings', 'workspace'), {
+      await updateDoc(doc(db, 'workspaces', WORKSPACE_ID, 'settings', 'workspace'), {
         academyName: merged.academyName,
         tagline: merged.tagline,
         logoUrl: merged.logoUrl,
@@ -1147,24 +1907,27 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
         logoShape: merged.logoShape,
         themePalette: merged.themePalette,
         surfaceStyle: merged.surfaceStyle,
-        statusLabels: merged.statusLabels,
         rewardConfig: merged.rewardConfig,
+        reminderSettings: merged.reminderSettings,
         seededDefaults: merged.seededDefaults,
         updatedAt: serverTimestamp(),
       });
       savePublicBrandingCache(merged);
       showToast({
         type: 'success',
-        title: 'Settings saved',
-        message: 'Logo, theme, and workspace rules updated across all views.',
+        title: 'Workspace settings saved',
       });
     } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `users/${uid}/settings/workspace`);
+      handleFirestoreError(
+        error,
+        OperationType.UPDATE,
+        `workspaces/${WORKSPACE_ID}/settings/workspace`
+      );
     }
   };
 
   const uploadAcademyLogo: PlannerContextValue['uploadAcademyLogo'] = async (file) => {
-    if (!user) throw new Error('Must be signed in to upload logo');
+    if (!user || !canManageSettings) throw new Error('Insufficient permissions');
     if (!file.type.startsWith('image/')) {
       throw new Error('Please choose a valid image file (PNG, JPG, WebP, or SVG).');
     }
@@ -1172,9 +1935,8 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       throw new Error('Logo image must be under 2 MB.');
     }
 
-    const uid = user.uid;
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 60);
-    const storagePath = `logos/${uid}/logo_${Date.now()}_${safeName}`;
+    const storagePath = `logos/${WORKSPACE_ID}/logo_${Date.now()}_${safeName}`;
     const storageRef = ref(storage, storagePath);
 
     await uploadBytes(storageRef, file, { contentType: file.type });
@@ -1188,7 +1950,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
   };
 
   const removeAcademyLogo = async () => {
-    if (!user) return;
+    if (!user || !canManageSettings) return;
     if (settings.logoStoragePath) {
       await removeStorageFile(settings.logoStoragePath);
     }
@@ -1196,14 +1958,13 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
   };
 
   const seedStarterPosts = async () => {
-    if (!user) return;
-    const uid = user.uid;
-    const starterPosts = buildStarterSchedulePosts(uid, campuses, topics);
+    if (!user || !canEditPosts) return;
+    const starterPosts = buildStarterSchedulePosts(user.uid, campuses, topics, WORKSPACE_ID);
     if (starterPosts.length === 0) {
       showToast({
         type: 'error',
         title: 'Missing Campuses or Topics',
-        message: 'Please ensure at least one campus and one topic exist first.',
+        message: 'Ensure at least one campus and topic exist first.',
       });
       return;
     }
@@ -1211,12 +1972,9 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     try {
       const batch = writeBatch(db);
       starterPosts.forEach((p) => {
-        const refDoc = doc(collection(db, 'users', uid, 'posts'));
+        const refDoc = doc(collection(db, 'workspaces', WORKSPACE_ID, 'posts'));
         batch.set(refDoc, {
           ...p,
-          attachmentUrl: '',
-          attachmentStoragePath: '',
-          attachmentName: '',
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
@@ -1224,11 +1982,11 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       await batch.commit();
       showToast({
         type: 'success',
-        title: 'Starter schedule created',
-        message: `Added ${starterPosts.length} planned posts to your calendar.`,
+        title: 'Monthly starter schedule created',
+        message: `Added ${starterPosts.length} planned posts with linked Stories.`,
       });
     } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, `users/${uid}/posts`);
+      handleFirestoreError(error, OperationType.WRITE, `workspaces/${WORKSPACE_ID}/posts`);
     }
   };
 
@@ -1236,6 +1994,13 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     <PlannerContext.Provider
       value={{
         user,
+        account,
+        allUsers,
+        pendingUsersCount,
+        isAdmin,
+        canEditPosts,
+        canDeletePosts,
+        canManageSettings,
         authReady,
         authLoading,
         authError,
@@ -1244,27 +2009,34 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
         publicBranding,
         settings,
         posts,
-        dailyTracking,
+        reminderLogs,
         campuses,
         topics,
         campusMap,
         topicMap,
         rewards,
+        notificationPermission,
         toast,
         dismissToast,
         showToast,
         signInWithGoogle,
         signInWithEmail,
+        requestAccessWithEmail,
         resendVerificationEmail,
+        refreshAuthSession,
         signOutUser,
+        updateOwnPendingRequest,
+        approveUser,
+        rejectUser,
+        setUserDisabled,
+        updateUserPermissions,
+        updateUserRole,
+        removeUserAccount,
         addPost,
         updatePost,
         deletePost,
-        uploadPostAttachment,
+        uploadCreativeMedia,
         removeStorageFile,
-        addTrackingRecord,
-        updateTrackingRecord,
-        deleteTrackingRecord,
         addCampus,
         updateCampus,
         deleteCampus,
@@ -1275,6 +2047,10 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
         uploadAcademyLogo,
         removeAcademyLogo,
         seedStarterPosts,
+        requestNotificationPermission,
+        sendTestReminder,
+        runReminderCheckNow,
+        deleteReminderLog,
       }}
     >
       {children}

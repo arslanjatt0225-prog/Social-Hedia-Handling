@@ -2,14 +2,15 @@ import { Loader2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { AcademyLogo } from './components/AcademyLogo';
+import { ApprovalsView } from './components/ApprovalsView';
 import { ContentPlannerView } from './components/ContentPlannerView';
-import { DailyTrackingView } from './components/DailyTrackingView';
 import { DashboardView } from './components/DashboardView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LoginPage } from './components/LoginPage';
 import { ConfirmDeleteModal } from './components/modals/ConfirmDeleteModal';
 import { PostDetailModal } from './components/modals/PostDetailModal';
 import { PostFormModal } from './components/modals/PostFormModal';
+import { RemindersView } from './components/RemindersView';
 import { RewardsView } from './components/RewardsView';
 import { SettingsView } from './components/SettingsView';
 import { Sidebar } from './components/Sidebar';
@@ -23,12 +24,16 @@ import { getMonthKey, getTodayISO } from './utils/dateUtils';
 function PlannerWorkspace() {
   const {
     user,
+    account,
+    isAdmin,
+    canEditPosts,
+    canDeletePosts,
+    canManageSettings,
     authReady,
     loadingData,
     publicBranding,
     settings,
     posts,
-    topicMap,
     deletePost,
   } = usePlanner();
 
@@ -38,14 +43,15 @@ function PlannerWorkspace() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [selectedDate, setSelectedDate] = useState<string>(todayISO);
-  const [trackingDate, setTrackingDate] = useState<string>(todayISO);
   const [activeMonthKey, setActiveMonthKey] = useState<string>(getMonthKey(todayISO));
   const [filters, setFilters] = useState<PlannerFilters>({
     search: '',
     campusId: 'all',
     topicId: 'all',
-    status: 'all',
+    postStatus: 'all',
+    storyStatus: 'all',
     dateFilter: '',
+    onlyMissingStory: false,
   });
 
   const [viewingPostId, setViewingPostId] = useState<string | null>(null);
@@ -60,10 +66,23 @@ function PlannerWorkspace() {
   });
   const [deletingPost, setDeletingPost] = useState<ContentPost | null>(null);
 
+  const isAuthorizedMember = Boolean(
+    user && user.emailVerified && account && (isAdmin || account.approvalStatus === 'approved')
+  );
+
   useEffect(() => {
-    const titleName = user ? settings.academyName : publicBranding.academyName;
+    const titleName = isAuthorizedMember ? settings.academyName : publicBranding.academyName;
     document.title = `${titleName} - Social Media Content Planner`;
-  }, [user, settings.academyName, publicBranding.academyName]);
+  }, [isAuthorizedMember, settings.academyName, publicBranding.academyName]);
+
+  // Guard restricted sections if permissions change
+  useEffect(() => {
+    if (!isAdmin && activeSection === 'approvals') {
+      setActiveSection('dashboard');
+    } else if (!canManageSettings && activeSection === 'settings') {
+      setActiveSection('dashboard');
+    }
+  }, [isAdmin, canManageSettings, activeSection]);
 
   const viewingPost = useMemo(
     () => (viewingPostId ? posts.find((p) => p.id === viewingPostId) ?? null : null),
@@ -87,7 +106,7 @@ function PlannerWorkspace() {
     );
   }
 
-  if (!user) {
+  if (!isAuthorizedMember) {
     return (
       <>
         <LoginPage />
@@ -97,6 +116,7 @@ function PlannerWorkspace() {
   }
 
   const handleOpenNewPostModal = (dateForPost?: string) => {
+    if (!canEditPosts) return;
     setFormModalState({
       isOpen: true,
       editingPost: null,
@@ -105,6 +125,7 @@ function PlannerWorkspace() {
   };
 
   const handleOpenEditPostModal = (post: ContentPost) => {
+    if (!canEditPosts) return;
     setViewingPostId(null);
     setFormModalState({
       isOpen: true,
@@ -133,18 +154,14 @@ function PlannerWorkspace() {
     setActiveSection('planner');
   };
 
-  const handleOpenDailyTracking = (dateKey?: string) => {
-    if (dateKey) setTrackingDate(dateKey);
-    setActiveSection('daily-tracking');
-  };
-
   const handleOpenSettingsTab = (tab: SettingsTab) => {
+    if (!canManageSettings) return;
     setSettingsTab(tab);
     setActiveSection('settings');
   };
 
   const handleConfirmDeletePost = async () => {
-    if (!deletingPost) return;
+    if (!deletingPost || !canDeletePosts) return;
     await deletePost(deletingPost.id);
     if (viewingPostId === deletingPost.id) {
       setViewingPostId(null);
@@ -172,28 +189,30 @@ function PlannerWorkspace() {
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
           onAddNewPost={() => handleOpenNewPostModal(selectedDate)}
           onOpenRewards={() => setActiveSection('rewards')}
+          onOpenReminders={() => setActiveSection('reminders')}
         />
 
-        <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-[1440px] w-full mx-auto">
+        <main className="flex-1 px-3 sm:px-5 lg:px-7 py-4 sm:py-5 max-w-[1400px] w-full mx-auto">
           {loadingData ? (
             <DashboardSkeleton />
           ) : (
             <AnimatePresence mode="wait">
               <motion.div
                 key={activeSection}
-                initial={{ opacity: 0, y: 8 }}
+                initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
               >
                 {activeSection === 'dashboard' && (
                   <DashboardView
                     onOpenPlannerWithCampus={handleOpenPlannerWithCampus}
                     onOpenPlannerForMonth={handleOpenPlannerForMonth}
                     onOpenPlannerForDate={handleOpenPlannerForDate}
-                    onOpenDailyTracking={handleOpenDailyTracking}
-                    onOpenRewards={() => setActiveSection('rewards')}
-                    onOpenSettingsTab={handleOpenSettingsTab}
+                    onOpenReminders={() => setActiveSection('reminders')}
+                    onOpenApprovals={() => {
+                      if (isAdmin) setActiveSection('approvals');
+                    }}
                     onViewPost={(post) => setViewingPostId(post.id)}
                     onEditPost={handleOpenEditPostModal}
                   />
@@ -210,25 +229,30 @@ function PlannerWorkspace() {
                     onAddPostForDate={(date) => handleOpenNewPostModal(date)}
                     onViewPost={(post) => setViewingPostId(post.id)}
                     onEditPost={handleOpenEditPostModal}
-                    onDeletePost={(post) => setDeletingPost(post)}
+                    onDeletePost={(post) => {
+                      if (canDeletePosts) setDeletingPost(post);
+                    }}
                   />
                 )}
 
-                {activeSection === 'daily-tracking' && (
-                  <DailyTrackingView
-                    selectedDate={trackingDate}
-                    onChangeSelectedDate={setTrackingDate}
+                {activeSection === 'reminders' && (
+                  <RemindersView
+                    onViewPost={(post) => setViewingPostId(post.id)}
+                    onEditPost={handleOpenEditPostModal}
+                    onOpenReminderSettings={() => handleOpenSettingsTab('reminders')}
                   />
                 )}
+
+                {activeSection === 'approvals' && isAdmin && <ApprovalsView />}
 
                 {activeSection === 'rewards' && (
                   <RewardsView
-                    onOpenRewardSettings={() => handleOpenSettingsTab('rewards')}
+                    onOpenRewardSettings={() => handleOpenSettingsTab('theme')}
                     onOpenPlanner={() => setActiveSection('planner')}
                   />
                 )}
 
-                {activeSection === 'settings' && (
+                {activeSection === 'settings' && canManageSettings && (
                   <SettingsView activeTab={settingsTab} onChangeTab={setSettingsTab} />
                 )}
               </motion.div>
@@ -237,15 +261,17 @@ function PlannerWorkspace() {
         </main>
       </div>
 
-      {/* View Post Details Modal */}
+      {/* View Post & Story Details Modal */}
       <PostDetailModal
         post={viewingPost}
         onClose={() => setViewingPostId(null)}
         onEdit={handleOpenEditPostModal}
-        onDelete={(post) => setDeletingPost(post)}
+        onDelete={(post) => {
+          if (canDeletePosts) setDeletingPost(post);
+        }}
       />
 
-      {/* Add / Edit Post Modal */}
+      {/* Add / Edit Post & Story Modal */}
       <PostFormModal
         isOpen={formModalState.isOpen}
         editingPost={formModalState.editingPost}
@@ -262,12 +288,10 @@ function PlannerWorkspace() {
       {/* Confirm Delete Post Modal */}
       <ConfirmDeleteModal
         isOpen={Boolean(deletingPost)}
-        title="Delete Content Post"
+        title="Delete Content Post & Story"
         description={
           deletingPost
-            ? `Are you sure you want to delete the post "${
-                topicMap.get(deletingPost.topicId)?.name ?? 'Untitled Post'
-              }" planned for ${deletingPost.plannedDate}? This action cannot be undone.`
+            ? `Are you sure you want to delete "${deletingPost.title}" scheduled for ${deletingPost.plannedDate}? Its linked Story and uploaded media will also be removed. This action cannot be undone.`
             : ''
         }
         confirmLabel="Delete Post"

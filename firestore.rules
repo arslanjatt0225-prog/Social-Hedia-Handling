@@ -1,32 +1,18 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Global default-deny catch-all
+    // Global Safety Net: Default Deny
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // Shared Primitive Helpers
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    function isAuthorizedAdmin() {
-      return isSignedIn()
-        && request.auth.token.email_verified == true
-        && request.auth.token.email == 'arslanjatt0225@gmail.com';
-    }
-
-    function isAuthorizedOwner(userId) {
-      return isAuthorizedAdmin() && request.auth.uid == userId;
-    }
-
+    // Core Primitives
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
-    function isValidOptionalId(id) {
-      return id is string && (id == '' || (id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$')));
+    function isValidWorkspaceId(workspaceId) {
+      return isValidId(workspaceId) && workspaceId == 'almiftah';
     }
 
     function incoming() {
@@ -37,6 +23,70 @@ service cloud.firestore {
       return resource.data;
     }
 
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedEmail()
+        && request.auth.token.email in ['arslanjatt@gmail.com', 'arslanjatt0225@gmail.com'];
+    }
+
+    function requesterUserExists() {
+      return isVerifiedEmail()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function requesterUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin()
+        || (
+          requesterUserExists()
+          && requesterUserData().role == 'admin'
+          && requesterUserData().approvalStatus == 'approved'
+        );
+    }
+
+    function isApprovedUser() {
+      return isBootstrapAdmin()
+        || (
+          requesterUserExists()
+          && requesterUserData().approvalStatus == 'approved'
+        );
+    }
+
+    function canEditContent() {
+      return isAdmin()
+        || (
+          isApprovedUser()
+          && requesterUserData().permissions.canCreateEditPosts == true
+        );
+    }
+
+    function canDeleteContent() {
+      return isAdmin()
+        || (
+          isApprovedUser()
+          && requesterUserData().permissions.canDeletePosts == true
+        );
+    }
+
+    function canManageSettings() {
+      return isAdmin()
+        || (
+          isApprovedUser()
+          && requesterUserData().permissions.canManageSettings == true
+        );
+    }
+
+    // Domain Enum & Format Validators
     function isValidPalette(val) {
       return val is string && val in ['emerald', 'sapphire', 'violet', 'amber', 'rose'];
     }
@@ -50,29 +100,26 @@ service cloud.firestore {
         'Reel / Short Video',
         'Carousel',
         'Static Graphic',
-        'Story',
         'Photo Post',
-        'Announcement'
+        'Announcement',
+        'Story'
       ];
     }
 
-    function isValidPostStatus(val) {
-      return val is string && val in ['Planned', 'Post Done', 'Not Proper'];
-    }
-
-    function isValidTrackingStatus(val) {
-      return val is string && val in ['Posted', 'Not Posted', 'Post Not Required'];
-    }
-
-    function isValidMissReason(val) {
+    function isValidWorkflowStatus(val) {
       return val is string && val in [
-        '',
-        'Content not ready',
-        'Approval pending',
-        'Technical issue',
-        'Missed schedule',
-        'Other'
+        'Idea',
+        'In Process',
+        'Ready',
+        'Scheduled',
+        'Published',
+        'Not Ready',
+        'Rescheduled'
       ];
+    }
+
+    function isValidCreativeType(val) {
+      return val is string && val in ['', 'image', 'video'];
     }
 
     function isValidDateString(val) {
@@ -83,21 +130,21 @@ service cloud.firestore {
       return val is string && (val == '' || (val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$')));
     }
 
-    function isValidOptionalTimeString(val) {
-      return val is string && (val == '' || (val.size() == 5 && val.matches('^\\d{2}:\\d{2}$')));
+    function isValidTimeString(val) {
+      return val is string && val.size() == 5 && val.matches('^\\d{2}:\\d{2}$');
     }
 
     function isValidHttpsOrEmpty(val) {
       return val is string && val.size() <= 2000 && (val == '' || val.matches('^https://.*'));
     }
 
-    function isValidStatusLabels(labels) {
-      return labels is map
-        && labels.keys().hasAll(['Planned', 'PostDone', 'NotProper'])
-        && labels.keys().hasOnly(['Planned', 'PostDone', 'NotProper'])
-        && labels.Planned is string && labels.Planned.size() >= 1 && labels.Planned.size() <= 40
-        && labels.PostDone is string && labels.PostDone.size() >= 1 && labels.PostDone.size() <= 40
-        && labels.NotProper is string && labels.NotProper.size() >= 1 && labels.NotProper.size() <= 40;
+    function isValidUserPermissions(perms) {
+      return perms is map
+        && perms.keys().hasAll(['canCreateEditPosts', 'canDeletePosts', 'canManageSettings'])
+        && perms.keys().hasOnly(['canCreateEditPosts', 'canDeletePosts', 'canManageSettings'])
+        && perms.canCreateEditPosts is bool
+        && perms.canDeletePosts is bool
+        && perms.canManageSettings is bool;
     }
 
     function isValidRewardConfig(cfg) {
@@ -123,21 +170,77 @@ service cloud.firestore {
         && cfg.weeklyTarget is int && cfg.weeklyTarget >= 1 && cfg.weeklyTarget <= 50;
     }
 
-    // Entity Validation Blueprints
-    function isValidUserProfile(data, userId) {
-      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+    function isValidReminderSettings(rem) {
+      return rem is map
+        && rem.keys().hasAll([
+          'enabled',
+          'intervalHours',
+          'quietHoursStart',
+          'quietHoursEnd',
+          'browserNotifications'
+        ])
+        && rem.keys().hasOnly([
+          'enabled',
+          'intervalHours',
+          'quietHoursStart',
+          'quietHoursEnd',
+          'browserNotifications'
+        ])
+        && rem.enabled is bool
+        && rem.intervalHours is int && rem.intervalHours >= 1 && rem.intervalHours <= 12
+        && isValidTimeString(rem.quietHoursStart)
+        && isValidTimeString(rem.quietHoursEnd)
+        && rem.browserNotifications is bool;
+    }
+
+    // Schema Validation Blueprints
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'email',
+          'role',
+          'approvalStatus',
+          'requestMessage',
+          'permissions',
+          'reviewedBy',
+          'reviewedAtIso',
+          'createdAtIso',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'role',
+          'approvalStatus',
+          'requestMessage',
+          'permissions',
+          'reviewedBy',
+          'reviewedAtIso',
+          'createdAtIso',
+          'createdAt',
+          'updatedAt'
+        ])
         && isValidId(data.uid)
         && data.uid == userId
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
         && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.role is string && data.role in ['admin', 'user']
+        && data.approvalStatus is string && data.approvalStatus in ['pending', 'approved', 'rejected', 'disabled']
+        && data.requestMessage is string && data.requestMessage.size() <= 300
+        && isValidUserPermissions(data.permissions)
+        && data.reviewedBy is string && data.reviewedBy.size() <= 160
+        && data.reviewedAtIso is string && data.reviewedAtIso.size() <= 40
+        && data.createdAtIso is string && data.createdAtIso.size() <= 40
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
-    function isValidWorkspaceSettings(data, userId) {
+    function isValidWorkspaceSettings(data, workspaceId) {
       return data.keys().hasAll([
-          'ownerId',
+          'workspaceId',
           'academyName',
           'tagline',
           'logoUrl',
@@ -145,14 +248,14 @@ service cloud.firestore {
           'logoShape',
           'themePalette',
           'surfaceStyle',
-          'statusLabels',
           'rewardConfig',
+          'reminderSettings',
           'seededDefaults',
           'createdAt',
           'updatedAt'
         ])
         && data.keys().hasOnly([
-          'ownerId',
+          'workspaceId',
           'academyName',
           'tagline',
           'logoUrl',
@@ -160,14 +263,14 @@ service cloud.firestore {
           'logoShape',
           'themePalette',
           'surfaceStyle',
-          'statusLabels',
           'rewardConfig',
+          'reminderSettings',
           'seededDefaults',
           'createdAt',
           'updatedAt'
         ])
-        && isValidId(data.ownerId)
-        && data.ownerId == userId
+        && isValidWorkspaceId(data.workspaceId)
+        && data.workspaceId == workspaceId
         && data.academyName is string && data.academyName.size() >= 1 && data.academyName.size() <= 100
         && data.tagline is string && data.tagline.size() <= 160
         && isValidHttpsOrEmpty(data.logoUrl)
@@ -175,18 +278,18 @@ service cloud.firestore {
         && data.logoShape is string && data.logoShape in ['circle', 'square']
         && isValidPalette(data.themePalette)
         && data.surfaceStyle is string && data.surfaceStyle in ['vibrant', 'classic']
-        && isValidStatusLabels(data.statusLabels)
         && isValidRewardConfig(data.rewardConfig)
+        && isValidReminderSettings(data.reminderSettings)
         && data.seededDefaults is bool
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
-    function isValidCampus(data, userId) {
-      return data.keys().hasAll(['ownerId', 'name', 'code', 'location', 'color', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'name', 'code', 'location', 'color', 'createdAt', 'updatedAt'])
-        && isValidId(data.ownerId)
-        && data.ownerId == userId
+    function isValidCampus(data, workspaceId) {
+      return data.keys().hasAll(['workspaceId', 'name', 'code', 'location', 'color', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['workspaceId', 'name', 'code', 'location', 'color', 'createdAt', 'updatedAt'])
+        && isValidWorkspaceId(data.workspaceId)
+        && data.workspaceId == workspaceId
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
         && data.code is string && data.code.size() >= 1 && data.code.size() <= 20
         && data.location is string && data.location.size() <= 120
@@ -195,11 +298,11 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    function isValidTopic(data, userId) {
-      return data.keys().hasAll(['ownerId', 'name', 'category', 'color', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'name', 'category', 'color', 'createdAt', 'updatedAt'])
-        && isValidId(data.ownerId)
-        && data.ownerId == userId
+    function isValidTopic(data, workspaceId) {
+      return data.keys().hasAll(['workspaceId', 'name', 'category', 'color', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['workspaceId', 'name', 'category', 'color', 'createdAt', 'updatedAt'])
+        && isValidWorkspaceId(data.workspaceId)
+        && data.workspaceId == workspaceId
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
         && data.category is string && data.category.size() >= 1 && data.category.size() <= 50
         && isValidItemColor(data.color)
@@ -207,19 +310,33 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    function isValidContentPost(data, userId) {
+    function isValidContentPost(data, workspaceId) {
       return data.keys().hasAll([
-          'ownerId',
+          'workspaceId',
+          'createdBy',
           'topicId',
+          'title',
           'campusId',
           'postType',
           'plannedDate',
-          'status',
+          'plannedTime',
+          'postStatus',
           'captionNotes',
           'actualPostingDate',
-          'attachmentUrl',
-          'attachmentStoragePath',
-          'attachmentName',
+          'postCreativeUrl',
+          'postCreativeStoragePath',
+          'postCreativeName',
+          'postCreativeType',
+          'storyTitle',
+          'storyStatus',
+          'storyPlannedDate',
+          'storyPlannedTime',
+          'storyCaptionNotes',
+          'storyCreativeUrl',
+          'storyCreativeStoragePath',
+          'storyCreativeName',
+          'storyCreativeType',
+          'rescheduleCount',
           'pointsAwarded',
           'onTimeBonusAwarded',
           'completedAtIso',
@@ -227,35 +344,63 @@ service cloud.firestore {
           'updatedAt'
         ])
         && data.keys().hasOnly([
-          'ownerId',
+          'workspaceId',
+          'createdBy',
           'topicId',
+          'title',
           'campusId',
           'postType',
           'plannedDate',
-          'status',
+          'plannedTime',
+          'postStatus',
           'captionNotes',
           'actualPostingDate',
-          'attachmentUrl',
-          'attachmentStoragePath',
-          'attachmentName',
+          'postCreativeUrl',
+          'postCreativeStoragePath',
+          'postCreativeName',
+          'postCreativeType',
+          'storyTitle',
+          'storyStatus',
+          'storyPlannedDate',
+          'storyPlannedTime',
+          'storyCaptionNotes',
+          'storyCreativeUrl',
+          'storyCreativeStoragePath',
+          'storyCreativeName',
+          'storyCreativeType',
+          'rescheduleCount',
           'pointsAwarded',
           'onTimeBonusAwarded',
           'completedAtIso',
           'createdAt',
           'updatedAt'
         ])
-        && isValidId(data.ownerId)
-        && data.ownerId == userId
+        && isValidWorkspaceId(data.workspaceId)
+        && data.workspaceId == workspaceId
+        && isValidId(data.createdBy)
         && isValidId(data.topicId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
         && isValidId(data.campusId)
         && isValidPostType(data.postType)
         && isValidDateString(data.plannedDate)
-        && isValidPostStatus(data.status)
+        && isValidTimeString(data.plannedTime)
+        && isValidWorkflowStatus(data.postStatus)
         && data.captionNotes is string && data.captionNotes.size() <= 2000
         && isValidOptionalDateString(data.actualPostingDate)
-        && isValidHttpsOrEmpty(data.attachmentUrl)
-        && data.attachmentStoragePath is string && data.attachmentStoragePath.size() <= 300
-        && data.attachmentName is string && data.attachmentName.size() <= 160
+        && isValidHttpsOrEmpty(data.postCreativeUrl)
+        && data.postCreativeStoragePath is string && data.postCreativeStoragePath.size() <= 300
+        && data.postCreativeName is string && data.postCreativeName.size() <= 160
+        && isValidCreativeType(data.postCreativeType)
+        && data.storyTitle is string && data.storyTitle.size() <= 160
+        && isValidWorkflowStatus(data.storyStatus)
+        && isValidDateString(data.storyPlannedDate)
+        && isValidTimeString(data.storyPlannedTime)
+        && data.storyCaptionNotes is string && data.storyCaptionNotes.size() <= 1500
+        && isValidHttpsOrEmpty(data.storyCreativeUrl)
+        && data.storyCreativeStoragePath is string && data.storyCreativeStoragePath.size() <= 300
+        && data.storyCreativeName is string && data.storyCreativeName.size() <= 160
+        && isValidCreativeType(data.storyCreativeType)
+        && data.rescheduleCount is int && data.rescheduleCount >= 0 && data.rescheduleCount <= 1000
         && data.pointsAwarded is int && data.pointsAwarded >= 0 && data.pointsAwarded <= 1000
         && data.onTimeBonusAwarded is bool
         && data.completedAtIso is string && data.completedAtIso.size() <= 40
@@ -263,97 +408,146 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    function isValidDailyTracking(data, userId) {
+    function isValidReminderLog(data, workspaceId) {
       return data.keys().hasAll([
-          'ownerId',
-          'date',
+          'workspaceId',
           'postId',
-          'plannedPostTitle',
+          'postTitle',
           'campusId',
-          'trackingStatus',
+          'plannedDate',
           'plannedTime',
-          'actualTime',
-          'reason',
-          'customReason',
-          'notes',
+          'slotKey',
+          'sentAtIso',
+          'channel',
+          'postStatusAtSend',
+          'storyStatusAtSend',
+          'storyIncluded',
+          'message',
           'createdAt',
           'updatedAt'
         ])
         && data.keys().hasOnly([
-          'ownerId',
-          'date',
+          'workspaceId',
           'postId',
-          'plannedPostTitle',
+          'postTitle',
           'campusId',
-          'trackingStatus',
+          'plannedDate',
           'plannedTime',
-          'actualTime',
-          'reason',
-          'customReason',
-          'notes',
+          'slotKey',
+          'sentAtIso',
+          'channel',
+          'postStatusAtSend',
+          'storyStatusAtSend',
+          'storyIncluded',
+          'message',
           'createdAt',
           'updatedAt'
         ])
-        && isValidId(data.ownerId)
-        && data.ownerId == userId
-        && isValidDateString(data.date)
-        && isValidOptionalId(data.postId)
-        && data.plannedPostTitle is string && data.plannedPostTitle.size() >= 1 && data.plannedPostTitle.size() <= 160
-        && isValidOptionalId(data.campusId)
-        && isValidTrackingStatus(data.trackingStatus)
-        && isValidOptionalTimeString(data.plannedTime)
-        && isValidOptionalTimeString(data.actualTime)
-        && isValidMissReason(data.reason)
-        && data.customReason is string && data.customReason.size() <= 200
-        && data.notes is string && data.notes.size() <= 1500
-        // Mandatory reason enforcement when Not Posted
-        && (
-          data.trackingStatus != 'Not Posted'
-          || (
-            data.reason != ''
-            && (data.reason != 'Other' || data.customReason.size() >= 1)
-          )
-        )
+        && isValidWorkspaceId(data.workspaceId)
+        && data.workspaceId == workspaceId
+        && isValidId(data.postId)
+        && data.postTitle is string && data.postTitle.size() >= 1 && data.postTitle.size() <= 160
+        && data.campusId is string && data.campusId.size() <= 128
+        && isValidDateString(data.plannedDate)
+        && isValidTimeString(data.plannedTime)
+        && data.slotKey is string && data.slotKey.size() >= 1 && data.slotKey.size() <= 200
+        && data.sentAtIso is string && data.sentAtIso.size() >= 1 && data.sentAtIso.size() <= 40
+        && data.channel is string && data.channel in ['browser+in-app', 'in-app']
+        && isValidWorkflowStatus(data.postStatusAtSend)
+        && isValidWorkflowStatus(data.storyStatusAtSend)
+        && data.storyIncluded is bool
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 500
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
-    // Admin User Root Profile
+    // User Accounts & Admin Approval Gate
     match /users/{userId} {
-      allow get: if isValidId(userId) && isAuthorizedOwner(userId);
-      allow list: if false;
-      allow create: if isValidId(userId)
-        && isAuthorizedOwner(userId)
-        && isValidUserProfile(incoming(), userId)
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
-      allow update: if isValidId(userId)
-        && isAuthorizedOwner(userId)
-        && isValidUserProfile(incoming(), userId)
-        && incoming().uid == existing().uid
-        && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
-      allow delete: if false;
+      allow get: if isValidId(userId) && isVerifiedEmail() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
 
-      // Workspace Settings
+      // Prevent self-assigned admin role or self-approval for non-bootstrap users
+      allow create: if isValidId(userId)
+        && isVerifiedEmail()
+        && request.auth.uid == userId
+        && isValidUserAccount(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isBootstrapAdmin()
+            && incoming().role == 'admin'
+            && incoming().approvalStatus == 'approved'
+          )
+          || (
+            incoming().role == 'user'
+            && incoming().approvalStatus == 'pending'
+            && incoming().permissions.canCreateEditPosts == false
+            && incoming().permissions.canDeletePosts == false
+            && incoming().permissions.canManageSettings == false
+            && incoming().reviewedBy == ''
+            && incoming().reviewedAtIso == ''
+          )
+        );
+
+      allow update: if isValidId(userId)
+        && isVerifiedEmail()
+        && isValidUserAccount(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdAtIso == existing().createdAtIso
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName',
+              'role',
+              'approvalStatus',
+              'permissions',
+              'reviewedBy',
+              'reviewedAtIso',
+              'updatedAt'
+            ])
+          )
+          || (
+            request.auth.uid == userId
+            && existing().approvalStatus == 'pending'
+            && incoming().role == existing().role
+            && incoming().approvalStatus == existing().approvalStatus
+            && incoming().permissions == existing().permissions
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName',
+              'requestMessage',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin() && request.auth.uid != userId;
+    }
+
+    // Shared Workspace Collections
+    match /workspaces/{workspaceId} {
+      allow read, write: if false;
+
       match /settings/{settingId} {
-        allow get: if isValidId(userId) && isValidId(settingId) && isAuthorizedOwner(userId);
-        allow list: if isAuthorizedOwner(userId) && resource.data.ownerId == request.auth.uid;
-        allow create: if isValidId(userId)
+        allow get: if isValidWorkspaceId(workspaceId) && isValidId(settingId) && isApprovedUser();
+        allow list: if isValidWorkspaceId(workspaceId) && isApprovedUser() && resource.data.workspaceId == workspaceId;
+        allow create: if isValidWorkspaceId(workspaceId)
           && isValidId(settingId)
           && settingId == 'workspace'
-          && isAuthorizedOwner(userId)
-          && isValidWorkspaceSettings(incoming(), userId)
+          && canManageSettings()
+          && isValidWorkspaceSettings(incoming(), workspaceId)
           && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time
-          && exists(/databases/$(database)/documents/users/$(userId));
-        allow update: if isValidId(userId)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidWorkspaceId(workspaceId)
           && isValidId(settingId)
           && settingId == 'workspace'
-          && isAuthorizedOwner(userId)
-          && isValidWorkspaceSettings(incoming(), userId)
-          && incoming().ownerId == existing().ownerId
+          && canManageSettings()
+          && isValidWorkspaceSettings(incoming(), workspaceId)
+          && incoming().workspaceId == existing().workspaceId
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
@@ -364,142 +558,119 @@ service cloud.firestore {
             'logoShape',
             'themePalette',
             'surfaceStyle',
-            'statusLabels',
             'rewardConfig',
+            'reminderSettings',
             'seededDefaults',
             'updatedAt'
           ]);
         allow delete: if false;
       }
 
-      // Campuses
       match /campuses/{campusId} {
-        allow get: if isValidId(userId) && isValidId(campusId) && isAuthorizedOwner(userId);
-        allow list: if isAuthorizedOwner(userId) && resource.data.ownerId == request.auth.uid;
-        allow create: if isValidId(userId)
+        allow get: if isValidWorkspaceId(workspaceId) && isValidId(campusId) && isApprovedUser();
+        allow list: if isValidWorkspaceId(workspaceId) && isApprovedUser() && resource.data.workspaceId == workspaceId;
+        allow create: if isValidWorkspaceId(workspaceId)
           && isValidId(campusId)
-          && isAuthorizedOwner(userId)
-          && isValidCampus(incoming(), userId)
+          && canManageSettings()
+          && isValidCampus(incoming(), workspaceId)
           && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time
-          && exists(/databases/$(database)/documents/users/$(userId));
-        allow update: if isValidId(userId)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidWorkspaceId(workspaceId)
           && isValidId(campusId)
-          && isAuthorizedOwner(userId)
-          && isValidCampus(incoming(), userId)
-          && incoming().ownerId == existing().ownerId
+          && canManageSettings()
+          && isValidCampus(incoming(), workspaceId)
+          && incoming().workspaceId == existing().workspaceId
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'code', 'location', 'color', 'updatedAt']);
-        allow delete: if isValidId(userId) && isValidId(campusId) && isAuthorizedOwner(userId);
+        allow delete: if isValidWorkspaceId(workspaceId) && isValidId(campusId) && canManageSettings();
       }
 
-      // Topics
       match /topics/{topicId} {
-        allow get: if isValidId(userId) && isValidId(topicId) && isAuthorizedOwner(userId);
-        allow list: if isAuthorizedOwner(userId) && resource.data.ownerId == request.auth.uid;
-        allow create: if isValidId(userId)
+        allow get: if isValidWorkspaceId(workspaceId) && isValidId(topicId) && isApprovedUser();
+        allow list: if isValidWorkspaceId(workspaceId) && isApprovedUser() && resource.data.workspaceId == workspaceId;
+        allow create: if isValidWorkspaceId(workspaceId)
           && isValidId(topicId)
-          && isAuthorizedOwner(userId)
-          && isValidTopic(incoming(), userId)
+          && canManageSettings()
+          && isValidTopic(incoming(), workspaceId)
           && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time
-          && exists(/databases/$(database)/documents/users/$(userId));
-        allow update: if isValidId(userId)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidWorkspaceId(workspaceId)
           && isValidId(topicId)
-          && isAuthorizedOwner(userId)
-          && isValidTopic(incoming(), userId)
-          && incoming().ownerId == existing().ownerId
+          && canManageSettings()
+          && isValidTopic(incoming(), workspaceId)
+          && incoming().workspaceId == existing().workspaceId
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'color', 'updatedAt']);
-        allow delete: if isValidId(userId) && isValidId(topicId) && isAuthorizedOwner(userId);
+        allow delete: if isValidWorkspaceId(workspaceId) && isValidId(topicId) && canManageSettings();
       }
 
-      // Content Posts
       match /posts/{postId} {
-        allow get: if isValidId(userId) && isValidId(postId) && isAuthorizedOwner(userId);
-        allow list: if isAuthorizedOwner(userId) && resource.data.ownerId == request.auth.uid;
-        allow create: if isValidId(userId)
+        allow get: if isValidWorkspaceId(workspaceId) && isValidId(postId) && isApprovedUser();
+        allow list: if isValidWorkspaceId(workspaceId) && isApprovedUser() && resource.data.workspaceId == workspaceId;
+        allow create: if isValidWorkspaceId(workspaceId)
           && isValidId(postId)
-          && isAuthorizedOwner(userId)
-          && isValidContentPost(incoming(), userId)
+          && canEditContent()
+          && isValidContentPost(incoming(), workspaceId)
+          && incoming().createdBy == request.auth.uid
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time
-          && exists(/databases/$(database)/documents/users/$(userId))
-          && exists(/databases/$(database)/documents/users/$(userId)/campuses/$(incoming().campusId))
-          && exists(/databases/$(database)/documents/users/$(userId)/topics/$(incoming().topicId));
-        allow update: if isValidId(userId)
+          && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/campuses/$(incoming().campusId))
+          && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/topics/$(incoming().topicId));
+        allow update: if isValidWorkspaceId(workspaceId)
           && isValidId(postId)
-          && isAuthorizedOwner(userId)
-          && isValidContentPost(incoming(), userId)
-          && incoming().ownerId == existing().ownerId
+          && canEditContent()
+          && isValidContentPost(incoming(), workspaceId)
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().createdBy == existing().createdBy
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
-          && exists(/databases/$(database)/documents/users/$(userId)/campuses/$(incoming().campusId))
-          && exists(/databases/$(database)/documents/users/$(userId)/topics/$(incoming().topicId))
-          && (
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'status',
-              'actualPostingDate',
-              'pointsAwarded',
-              'onTimeBonusAwarded',
-              'completedAtIso',
-              'updatedAt'
-            ])
-            ||
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'topicId',
-              'campusId',
-              'postType',
-              'plannedDate',
-              'status',
-              'captionNotes',
-              'actualPostingDate',
-              'attachmentUrl',
-              'attachmentStoragePath',
-              'attachmentName',
-              'pointsAwarded',
-              'onTimeBonusAwarded',
-              'completedAtIso',
-              'updatedAt'
-            ])
-          );
-        allow delete: if isValidId(userId) && isValidId(postId) && isAuthorizedOwner(userId);
-      }
-
-      // Daily Post Tracking
-      match /dailyTracking/{recordId} {
-        allow get: if isValidId(userId) && isValidId(recordId) && isAuthorizedOwner(userId);
-        allow list: if isAuthorizedOwner(userId) && resource.data.ownerId == request.auth.uid;
-        allow create: if isValidId(userId)
-          && isValidId(recordId)
-          && isAuthorizedOwner(userId)
-          && isValidDailyTracking(incoming(), userId)
-          && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time
-          && exists(/databases/$(database)/documents/users/$(userId));
-        allow update: if isValidId(userId)
-          && isValidId(recordId)
-          && isAuthorizedOwner(userId)
-          && isValidDailyTracking(incoming(), userId)
-          && incoming().ownerId == existing().ownerId
-          && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/campuses/$(incoming().campusId))
+          && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/topics/$(incoming().topicId))
           && incoming().diff(existing()).affectedKeys().hasOnly([
-            'date',
-            'postId',
-            'plannedPostTitle',
+            'topicId',
+            'title',
             'campusId',
-            'trackingStatus',
+            'postType',
+            'plannedDate',
             'plannedTime',
-            'actualTime',
-            'reason',
-            'customReason',
-            'notes',
+            'postStatus',
+            'captionNotes',
+            'actualPostingDate',
+            'postCreativeUrl',
+            'postCreativeStoragePath',
+            'postCreativeName',
+            'postCreativeType',
+            'storyTitle',
+            'storyStatus',
+            'storyPlannedDate',
+            'storyPlannedTime',
+            'storyCaptionNotes',
+            'storyCreativeUrl',
+            'storyCreativeStoragePath',
+            'storyCreativeName',
+            'storyCreativeType',
+            'rescheduleCount',
+            'pointsAwarded',
+            'onTimeBonusAwarded',
+            'completedAtIso',
             'updatedAt'
           ]);
-        allow delete: if isValidId(userId) && isValidId(recordId) && isAuthorizedOwner(userId);
+        allow delete: if isValidWorkspaceId(workspaceId) && isValidId(postId) && canDeleteContent();
+      }
+
+      match /reminders/{reminderId} {
+        allow get: if isValidWorkspaceId(workspaceId) && isValidId(reminderId) && isApprovedUser();
+        allow list: if isValidWorkspaceId(workspaceId) && isApprovedUser() && resource.data.workspaceId == workspaceId;
+        allow create: if isValidWorkspaceId(workspaceId)
+          && isValidId(reminderId)
+          && isApprovedUser()
+          && isValidReminderLog(incoming(), workspaceId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if false;
+        allow delete: if isValidWorkspaceId(workspaceId) && isValidId(reminderId) && isAdmin();
       }
     }
   }

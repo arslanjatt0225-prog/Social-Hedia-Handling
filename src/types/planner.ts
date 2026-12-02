@@ -1,50 +1,60 @@
-export enum PostStatus {
-  Planned = 'Planned',
-  PostDone = 'Post Done',
-  NotProper = 'Not Proper',
+export enum WorkflowStatus {
+  Idea = 'Idea',
+  InProcess = 'In Process',
+  Ready = 'Ready',
+  Scheduled = 'Scheduled',
+  Published = 'Published',
+  NotReady = 'Not Ready',
+  Rescheduled = 'Rescheduled',
 }
+
+export const WORKFLOW_STATUS_ORDER: WorkflowStatus[] = [
+  WorkflowStatus.Idea,
+  WorkflowStatus.InProcess,
+  WorkflowStatus.Ready,
+  WorkflowStatus.Scheduled,
+  WorkflowStatus.Published,
+  WorkflowStatus.NotReady,
+  WorkflowStatus.Rescheduled,
+];
 
 export enum PostType {
   Reel = 'Reel / Short Video',
   Carousel = 'Carousel',
   StaticGraphic = 'Static Graphic',
-  Story = 'Story',
   PhotoPost = 'Photo Post',
   Announcement = 'Announcement',
+  Story = 'Story',
 }
 
-export enum DailyTrackingStatus {
-  Posted = 'Posted',
-  NotPosted = 'Not Posted',
-  NotRequired = 'Post Not Required',
+export type CreativeMediaType = 'image' | 'video' | '';
+
+export type UserRole = 'admin' | 'user';
+export type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'disabled';
+
+export interface UserPermissions {
+  canCreateEditPosts: boolean;
+  canDeletePosts: boolean;
+  canManageSettings: boolean;
 }
 
-export type MissReasonOption =
-  | ''
-  | 'Content not ready'
-  | 'Approval pending'
-  | 'Technical issue'
-  | 'Missed schedule'
-  | 'Other';
-
-export const MISS_REASON_OPTIONS: Array<Exclude<MissReasonOption, ''>> = [
-  'Content not ready',
-  'Approval pending',
-  'Technical issue',
-  'Missed schedule',
-  'Other',
-];
+export interface UserAccount {
+  uid: string;
+  displayName: string;
+  email: string;
+  role: UserRole;
+  approvalStatus: ApprovalStatus;
+  requestMessage: string;
+  permissions: UserPermissions;
+  reviewedBy: string;
+  reviewedAtIso: string;
+  createdAtIso: string;
+}
 
 export type ThemePalette = 'emerald' | 'sapphire' | 'violet' | 'amber' | 'rose';
 export type SurfaceStyle = 'vibrant' | 'classic';
 export type LogoShape = 'circle' | 'square';
 export type ItemColor = 'emerald' | 'sky' | 'violet' | 'amber' | 'rose' | 'teal';
-
-export interface StatusLabels {
-  Planned: string;
-  PostDone: string;
-  NotProper: string;
-}
 
 export interface RewardConfig {
   pointsPerCompletion: number;
@@ -54,8 +64,16 @@ export interface RewardConfig {
   weeklyTarget: number;
 }
 
+export interface ReminderSettings {
+  enabled: boolean;
+  intervalHours: number; // e.g. 2
+  quietHoursStart: string; // HH:mm e.g. '22:00'
+  quietHoursEnd: string; // HH:mm e.g. '07:00'
+  browserNotifications: boolean;
+}
+
 export interface WorkspaceSettings {
-  ownerId: string;
+  workspaceId: string;
   academyName: string;
   tagline: string;
   logoUrl: string;
@@ -63,14 +81,14 @@ export interface WorkspaceSettings {
   logoShape: LogoShape;
   themePalette: ThemePalette;
   surfaceStyle: SurfaceStyle;
-  statusLabels: StatusLabels;
   rewardConfig: RewardConfig;
+  reminderSettings: ReminderSettings;
   seededDefaults: boolean;
 }
 
 export interface Campus {
   id: string;
-  ownerId: string;
+  workspaceId: string;
   name: string;
   code: string;
   location: string;
@@ -79,7 +97,7 @@ export interface Campus {
 
 export interface Topic {
   id: string;
-  ownerId: string;
+  workspaceId: string;
   name: string;
   category: string;
   color: ItemColor;
@@ -87,48 +105,74 @@ export interface Topic {
 
 export interface ContentPost {
   id: string;
-  ownerId: string;
+  workspaceId: string;
+  createdBy: string;
   topicId: string;
+  title: string;
   campusId: string;
   postType: PostType;
   plannedDate: string; // YYYY-MM-DD
-  status: PostStatus;
+  plannedTime: string; // HH:mm
+  postStatus: WorkflowStatus;
   captionNotes: string;
   actualPostingDate: string; // YYYY-MM-DD or ''
-  attachmentUrl: string;
-  attachmentStoragePath: string;
-  attachmentName: string;
+  postCreativeUrl: string;
+  postCreativeStoragePath: string;
+  postCreativeName: string;
+  postCreativeType: CreativeMediaType;
+  // Separate related Story fields
+  storyTitle: string;
+  storyStatus: WorkflowStatus;
+  storyPlannedDate: string; // YYYY-MM-DD
+  storyPlannedTime: string; // HH:mm
+  storyCaptionNotes: string;
+  storyCreativeUrl: string;
+  storyCreativeStoragePath: string;
+  storyCreativeName: string;
+  storyCreativeType: CreativeMediaType;
+  // Rewards & rescheduling
+  rescheduleCount: number;
   pointsAwarded: number;
   onTimeBonusAwarded: boolean;
   completedAtIso: string;
 }
 
-export interface DailyTrackingRecord {
+export interface ReminderLog {
   id: string;
-  ownerId: string;
-  date: string; // YYYY-MM-DD
-  postId: string; // optional link to ContentPost or ''
-  plannedPostTitle: string;
-  campusId: string; // optional or ''
-  trackingStatus: DailyTrackingStatus;
-  plannedTime: string; // HH:mm or ''
-  actualTime: string; // HH:mm or ''
-  reason: MissReasonOption;
-  customReason: string;
-  notes: string;
+  workspaceId: string;
+  postId: string;
+  postTitle: string;
+  campusId: string;
+  plannedDate: string;
+  plannedTime: string;
+  slotKey: string;
+  sentAtIso: string;
+  channel: 'browser+in-app' | 'in-app';
+  postStatusAtSend: WorkflowStatus;
+  storyStatusAtSend: WorkflowStatus;
+  storyIncluded: boolean;
+  message: string;
 }
 
 export interface PlannerFilters {
   search: string;
   campusId: string;
   topicId: string;
-  status: string;
+  postStatus: string;
+  storyStatus: string;
   dateFilter: string;
+  onlyMissingStory: boolean;
 }
 
-export type ActiveSection = 'dashboard' | 'planner' | 'daily-tracking' | 'rewards' | 'settings';
+export type ActiveSection =
+  | 'dashboard'
+  | 'planner'
+  | 'reminders'
+  | 'approvals'
+  | 'settings'
+  | 'rewards';
 
-export type SettingsTab = 'branding' | 'theme' | 'taxonomy' | 'rewards';
+export type SettingsTab = 'branding' | 'reminders' | 'taxonomy' | 'theme';
 
 export interface PublicBrandingCache {
   academyName: string;

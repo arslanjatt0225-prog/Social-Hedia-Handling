@@ -1,8 +1,24 @@
-import { ImagePlus, Loader2, Plus, Trash2, X } from 'lucide-react';
+import {
+  Film,
+  ImagePlus,
+  Layers,
+  Loader2,
+  Plus,
+  Sparkles,
+  Trash2,
+  X,
+} from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { usePlanner } from '../../context/PlannerContext';
-import { ContentPost, PostStatus, PostType } from '../../types/planner';
+import {
+  ContentPost,
+  CreativeMediaType,
+  PostType,
+  WORKFLOW_STATUS_ORDER,
+  WorkflowStatus,
+} from '../../types/planner';
 import { getTodayISO } from '../../utils/dateUtils';
+import { isPublishedStatus, WORKFLOW_STATUS_STYLES } from '../../utils/statusStyles';
 import { THEME_PALETTES } from '../../utils/themePalettes';
 
 interface PostFormModalProps {
@@ -21,33 +37,52 @@ export function PostFormModal({
   onSaved,
 }: PostFormModalProps) {
   const {
-    posts,
     campuses,
     topics,
     settings,
+    canManageSettings,
     addPost,
     updatePost,
     addTopic,
     addCampus,
-    uploadPostAttachment,
-    removeStorageFile,
+    uploadCreativeMedia,
   } = usePlanner();
   const palette = THEME_PALETTES[settings.themePalette] ?? THEME_PALETTES.emerald;
   const todayISO = getTodayISO();
 
+  const [activeTab, setActiveTab] = useState<'post' | 'story'>('post');
+
+  // Main Post fields
+  const [title, setTitle] = useState('');
   const [topicId, setTopicId] = useState('');
   const [campusId, setCampusId] = useState('');
   const [postType, setPostType] = useState<PostType>(PostType.Carousel);
   const [plannedDate, setPlannedDate] = useState(todayISO);
-  const [status, setStatus] = useState<PostStatus>(PostStatus.Planned);
+  const [plannedTime, setPlannedTime] = useState('10:00');
+  const [postStatus, setPostStatus] = useState<WorkflowStatus>(WorkflowStatus.Idea);
   const [actualPostingDate, setActualPostingDate] = useState('');
   const [captionNotes, setCaptionNotes] = useState('');
 
-  // Optional creative/image attachment state
-  const [pendingFile, setPendingFile] = useState<File | null>(null);
-  const [previewObjectUrl, setPreviewObjectUrl] = useState('');
-  const [removeExistingAttachment, setRemoveExistingAttachment] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  // Main Post creative
+  const [postFile, setPostFile] = useState<File | null>(null);
+  const [postPreviewUrl, setPostPreviewUrl] = useState('');
+  const [postPreviewType, setPostPreviewType] = useState<CreativeMediaType>('');
+  const [removePostMedia, setRemovePostMedia] = useState(false);
+  const postFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Separate Related Story fields
+  const [storyTitle, setStoryTitle] = useState('');
+  const [storyStatus, setStoryStatus] = useState<WorkflowStatus>(WorkflowStatus.Idea);
+  const [storyPlannedDate, setStoryPlannedDate] = useState(todayISO);
+  const [storyPlannedTime, setStoryPlannedTime] = useState('11:00');
+  const [storyCaptionNotes, setStoryCaptionNotes] = useState('');
+
+  // Separate Story creative
+  const [storyFile, setStoryFile] = useState<File | null>(null);
+  const [storyPreviewUrl, setStoryPreviewUrl] = useState('');
+  const [storyPreviewType, setStoryPreviewType] = useState<CreativeMediaType>('');
+  const [removeStoryMedia, setRemoveStoryMedia] = useState(false);
+  const storyFileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -59,44 +94,70 @@ export function PostFormModal({
 
   useEffect(() => {
     if (!isOpen) return;
+    setActiveTab('post');
     setError('');
     setSubmitting(false);
     setAddingTopic(false);
     setNewTopicName('');
     setAddingCampus(false);
     setNewCampusName('');
-    setPendingFile(null);
-    setRemoveExistingAttachment(false);
-    if (previewObjectUrl) {
-      URL.revokeObjectURL(previewObjectUrl);
-      setPreviewObjectUrl('');
-    }
-    if (fileInputRef.current) fileInputRef.current.value = '';
+
+    setPostFile(null);
+    setRemovePostMedia(false);
+    if (postPreviewUrl) URL.revokeObjectURL(postPreviewUrl);
+    setPostPreviewUrl('');
+    setPostPreviewType('');
+    if (postFileInputRef.current) postFileInputRef.current.value = '';
+
+    setStoryFile(null);
+    setRemoveStoryMedia(false);
+    if (storyPreviewUrl) URL.revokeObjectURL(storyPreviewUrl);
+    setStoryPreviewUrl('');
+    setStoryPreviewType('');
+    if (storyFileInputRef.current) storyFileInputRef.current.value = '';
 
     if (editingPost) {
+      setTitle(editingPost.title);
       setTopicId(editingPost.topicId);
       setCampusId(editingPost.campusId);
       setPostType(editingPost.postType);
       setPlannedDate(editingPost.plannedDate);
-      setStatus(editingPost.status);
+      setPlannedTime(editingPost.plannedTime || '10:00');
+      setPostStatus(editingPost.postStatus);
       setActualPostingDate(editingPost.actualPostingDate);
       setCaptionNotes(editingPost.captionNotes);
+
+      setStoryTitle(editingPost.storyTitle);
+      setStoryStatus(editingPost.storyStatus);
+      setStoryPlannedDate(editingPost.storyPlannedDate || editingPost.plannedDate);
+      setStoryPlannedTime(editingPost.storyPlannedTime || editingPost.plannedTime || '11:00');
+      setStoryCaptionNotes(editingPost.storyCaptionNotes);
     } else {
+      const baseDate = defaultDate || todayISO;
+      setTitle('');
       setTopicId(topics[0]?.id ?? '');
       setCampusId(campuses[0]?.id ?? '');
       setPostType(PostType.Carousel);
-      setPlannedDate(defaultDate || todayISO);
-      setStatus(PostStatus.Planned);
+      setPlannedDate(baseDate);
+      setPlannedTime('10:00');
+      setPostStatus(WorkflowStatus.Idea);
       setActualPostingDate('');
       setCaptionNotes('');
+
+      setStoryTitle('');
+      setStoryStatus(WorkflowStatus.Idea);
+      setStoryPlannedDate(baseDate);
+      setStoryPlannedTime('11:00');
+      setStoryCaptionNotes('');
     }
   }, [isOpen, editingPost, defaultDate, topics, campuses, todayISO]);
 
   useEffect(() => {
     return () => {
-      if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
+      if (postPreviewUrl) URL.revokeObjectURL(postPreviewUrl);
+      if (storyPreviewUrl) URL.revokeObjectURL(storyPreviewUrl);
     };
-  }, [previewObjectUrl]);
+  }, [postPreviewUrl, storyPreviewUrl]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -109,33 +170,51 @@ export function PostFormModal({
 
   if (!isOpen) return null;
 
-  const handleSelectAttachment = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (!file.type.startsWith('image/')) {
-      setError('Please select a PNG, JPG, WebP, or GIF image for the creative attachment.');
+  const validateAndSetMedia = (file: File, target: 'post' | 'story') => {
+    const isImage = file.type.startsWith('image/');
+    const isVideo = file.type.startsWith('video/');
+    if (!isImage && !isVideo) {
+      setError('Creative file must be an image (PNG, JPG, WebP) or video (MP4, MOV, WebM).');
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      setError('Creative attachment must be smaller than 5 MB.');
+    if (file.size > 25 * 1024 * 1024) {
+      setError('Creative file must be smaller than 25 MB.');
       return;
     }
-
     setError('');
-    if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
-    setPreviewObjectUrl(URL.createObjectURL(file));
-    setPendingFile(file);
-    setRemoveExistingAttachment(false);
+    const objectUrl = URL.createObjectURL(file);
+    const mediaType: CreativeMediaType = isVideo ? 'video' : 'image';
+
+    if (target === 'post') {
+      if (postPreviewUrl) URL.revokeObjectURL(postPreviewUrl);
+      setPostPreviewUrl(objectUrl);
+      setPostPreviewType(mediaType);
+      setPostFile(file);
+      setRemovePostMedia(false);
+    } else {
+      if (storyPreviewUrl) URL.revokeObjectURL(storyPreviewUrl);
+      setStoryPreviewUrl(objectUrl);
+      setStoryPreviewType(mediaType);
+      setStoryFile(file);
+      setRemoveStoryMedia(false);
+    }
   };
 
-  const handleClearAttachment = () => {
-    if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
-    setPreviewObjectUrl('');
-    setPendingFile(null);
-    if (fileInputRef.current) fileInputRef.current.value = '';
-    if (editingPost?.attachmentUrl) {
-      setRemoveExistingAttachment(true);
+  const clearMedia = (target: 'post' | 'story') => {
+    if (target === 'post') {
+      if (postPreviewUrl) URL.revokeObjectURL(postPreviewUrl);
+      setPostPreviewUrl('');
+      setPostPreviewType('');
+      setPostFile(null);
+      if (postFileInputRef.current) postFileInputRef.current.value = '';
+      if (editingPost?.postCreativeUrl) setRemovePostMedia(true);
+    } else {
+      if (storyPreviewUrl) URL.revokeObjectURL(storyPreviewUrl);
+      setStoryPreviewUrl('');
+      setStoryPreviewType('');
+      setStoryFile(null);
+      if (storyFileInputRef.current) storyFileInputRef.current.value = '';
+      if (editingPost?.storyCreativeUrl) setRemoveStoryMedia(true);
     }
   };
 
@@ -176,83 +255,92 @@ export function PostFormModal({
     e.preventDefault();
     if (submitting) return;
 
+    if (!title.trim()) {
+      setActiveTab('post');
+      setError('Please enter a Post Title.');
+      return;
+    }
     if (!topicId) {
-      setError('Please select or create a post topic.');
+      setActiveTab('post');
+      setError('Please select a post topic.');
       return;
     }
     if (!campusId) {
-      setError('Please select or create a campus.');
+      setActiveTab('post');
+      setError('Please select a campus.');
       return;
     }
     if (!plannedDate || !/^\d{4}-\d{2}-\d{2}$/.test(plannedDate)) {
+      setActiveTab('post');
       setError('Please choose a valid planned posting date.');
-      return;
-    }
-
-    // Prevent accidental duplicate entries on the same date, campus, topic, and format
-    const duplicate = posts.find(
-      (p) =>
-        p.id !== editingPost?.id &&
-        p.topicId === topicId &&
-        p.campusId === campusId &&
-        p.postType === postType &&
-        p.plannedDate === plannedDate
-    );
-    if (duplicate) {
-      setError(
-        'A post with this exact topic, campus, format, and planned date already exists. Edit the existing post or change one of the fields.'
-      );
       return;
     }
 
     setSubmitting(true);
     setError('');
-    try {
-      let nextAttachmentUrl = removeExistingAttachment ? '' : editingPost?.attachmentUrl ?? '';
-      let nextAttachmentStoragePath = removeExistingAttachment
-        ? ''
-        : editingPost?.attachmentStoragePath ?? '';
-      let nextAttachmentName = removeExistingAttachment ? '' : editingPost?.attachmentName ?? '';
 
-      if (pendingFile) {
-        const uploaded = await uploadPostAttachment(pendingFile);
-        if (editingPost?.attachmentStoragePath) {
-          await removeStorageFile(editingPost.attachmentStoragePath);
-        }
-        nextAttachmentUrl = uploaded.attachmentUrl;
-        nextAttachmentStoragePath = uploaded.attachmentStoragePath;
-        nextAttachmentName = uploaded.attachmentName;
-      } else if (removeExistingAttachment && editingPost?.attachmentStoragePath) {
-        await removeStorageFile(editingPost.attachmentStoragePath);
+    try {
+      let nextPostUrl = removePostMedia ? '' : editingPost?.postCreativeUrl ?? '';
+      let nextPostPath = removePostMedia ? '' : editingPost?.postCreativeStoragePath ?? '';
+      let nextPostName = removePostMedia ? '' : editingPost?.postCreativeName ?? '';
+      let nextPostType: CreativeMediaType = removePostMedia
+        ? ''
+        : editingPost?.postCreativeType ?? '';
+
+      if (postFile) {
+        const up = await uploadCreativeMedia(postFile, 'post');
+        nextPostUrl = up.url;
+        nextPostPath = up.storagePath;
+        nextPostName = up.fileName;
+        nextPostType = up.mediaType;
       }
+
+      let nextStoryUrl = removeStoryMedia ? '' : editingPost?.storyCreativeUrl ?? '';
+      let nextStoryPath = removeStoryMedia ? '' : editingPost?.storyCreativeStoragePath ?? '';
+      let nextStoryName = removeStoryMedia ? '' : editingPost?.storyCreativeName ?? '';
+      let nextStoryType: CreativeMediaType = removeStoryMedia
+        ? ''
+        : editingPost?.storyCreativeType ?? '';
+
+      if (storyFile) {
+        const up = await uploadCreativeMedia(storyFile, 'story');
+        nextStoryUrl = up.url;
+        nextStoryPath = up.storagePath;
+        nextStoryName = up.fileName;
+        nextStoryType = up.mediaType;
+      }
+
+      const payload = {
+        title: title.trim(),
+        topicId,
+        campusId,
+        postType,
+        plannedDate,
+        plannedTime: plannedTime || '10:00',
+        postStatus,
+        actualPostingDate,
+        captionNotes: captionNotes.trim(),
+        postCreativeUrl: nextPostUrl,
+        postCreativeStoragePath: nextPostPath,
+        postCreativeName: nextPostName,
+        postCreativeType: nextPostType,
+        storyTitle: storyTitle.trim() || `${title.trim()} — Story`,
+        storyStatus,
+        storyPlannedDate: storyPlannedDate || plannedDate,
+        storyPlannedTime: storyPlannedTime || plannedTime || '11:00',
+        storyCaptionNotes: storyCaptionNotes.trim(),
+        storyCreativeUrl: nextStoryUrl,
+        storyCreativeStoragePath: nextStoryPath,
+        storyCreativeName: nextStoryName,
+        storyCreativeType: nextStoryType,
+      };
 
       if (editingPost) {
-        await updatePost(editingPost.id, {
-          topicId,
-          campusId,
-          postType,
-          plannedDate,
-          status,
-          actualPostingDate,
-          captionNotes: captionNotes.trim(),
-          attachmentUrl: nextAttachmentUrl,
-          attachmentStoragePath: nextAttachmentStoragePath,
-          attachmentName: nextAttachmentName,
-        });
+        await updatePost(editingPost.id, payload);
       } else {
-        await addPost({
-          topicId,
-          campusId,
-          postType,
-          plannedDate,
-          status,
-          actualPostingDate,
-          captionNotes: captionNotes.trim(),
-          attachmentUrl: nextAttachmentUrl,
-          attachmentStoragePath: nextAttachmentStoragePath,
-          attachmentName: nextAttachmentName,
-        });
+        await addPost(payload);
       }
+
       onSaved?.(plannedDate);
       onClose();
     } catch (err) {
@@ -262,340 +350,599 @@ export function PostFormModal({
     }
   };
 
-  const activePreviewUrl =
-    previewObjectUrl || (!removeExistingAttachment ? editingPost?.attachmentUrl ?? '' : '');
-  const activeAttachmentName =
-    pendingFile?.name || (!removeExistingAttachment ? editingPost?.attachmentName ?? '' : '');
+  const activePostUrl =
+    postPreviewUrl || (!removePostMedia ? editingPost?.postCreativeUrl ?? '' : '');
+  const activePostType: CreativeMediaType =
+    postPreviewType || (!removePostMedia ? editingPost?.postCreativeType ?? '' : '');
+  const activePostName =
+    postFile?.name || (!removePostMedia ? editingPost?.postCreativeName ?? '' : '');
+
+  const activeStoryUrl =
+    storyPreviewUrl || (!removeStoryMedia ? editingPost?.storyCreativeUrl ?? '' : '');
+  const activeStoryType: CreativeMediaType =
+    storyPreviewType || (!removeStoryMedia ? editingPost?.storyCreativeType ?? '' : '');
+  const activeStoryName =
+    storyFile?.name || (!removeStoryMedia ? editingPost?.storyCreativeName ?? '' : '');
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/55 backdrop-blur-[1px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="post-form-title"
     >
-      <div className="bg-white border border-slate-200 rounded-xl shadow-lg max-w-xl w-full max-h-[92vh] flex flex-col overflow-hidden">
-        <div className="px-5 sm:px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
-          <h3 id="post-form-title" className="font-display text-lg font-bold text-slate-900">
-            {editingPost ? 'Edit Content Post' : 'Plan New Content Post'}
-          </h3>
+      <div className="bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl shadow-xl max-w-2xl w-full max-h-[94vh] flex flex-col overflow-hidden">
+        {/* Header */}
+        <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3">
+          <div>
+            <h3 id="post-form-title" className="font-display text-base sm:text-lg font-bold text-slate-900">
+              {editingPost ? 'Edit Scheduled Post & Story' : 'Schedule Monthly Post & Story'}
+            </h3>
+            <p className="text-[11px] text-slate-500">
+              Main post and related Story each have independent creatives, schedules &amp; statuses.
+            </p>
+          </div>
           <button
             type="button"
             disabled={submitting}
             onClick={onClose}
             aria-label="Close form"
-            className="w-9 h-9 rounded-lg inline-flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+            className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100"
           >
-            <X className="w-4.5 h-4.5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 sm:p-6 overflow-y-auto space-y-4">
+        {/* Tab Bar: Main Post vs Related Story */}
+        <div className="px-4 sm:px-5 pt-2.5 pb-2 bg-slate-50 border-b border-slate-200 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab('post')}
+            className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 border transition-all ${
+              activeTab === 'post'
+                ? 'bg-white border-slate-300 text-slate-900 shadow-xs'
+                : 'border-transparent text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Layers className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+            <span>1. Main Post</span>
+            <span
+              className={`ml-1 px-1.5 py-0.5 rounded text-[10px] ${
+                activePostUrl ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
+              }`}
+            >
+              {activePostUrl ? 'Media OK' : 'No media'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('story')}
+            className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 border transition-all ${
+              activeTab === 'story'
+                ? 'bg-white border-slate-300 text-slate-900 shadow-xs'
+                : 'border-transparent text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5 text-violet-700" aria-hidden="true" />
+            <span>2. Related Story</span>
+            <span
+              className={`ml-1 px-1.5 py-0.5 rounded text-[10px] ${
+                activeStoryUrl ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+              }`}
+            >
+              {activeStoryUrl ? 'Media OK' : 'Pending'}
+            </span>
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-4 sm:p-5 overflow-y-auto space-y-3.5">
           {error && (
-            <div className="px-3.5 py-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs sm:text-sm text-rose-700 font-medium">
+            <div className="px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
               {error}
             </div>
           )}
 
-          {/* Post Topic */}
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <label htmlFor="post-topic-input" className="text-xs font-semibold text-slate-700">
-                Post Topic
-              </label>
-              <button
-                type="button"
-                onClick={() => setAddingTopic((v) => !v)}
-                className={`inline-flex items-center gap-1 text-xs font-semibold ${palette.accentText}`}
-              >
-                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{addingTopic ? 'Cancel' : 'New Topic'}</span>
-              </button>
-            </div>
-
-            {addingTopic ? (
-              <div className="flex items-center gap-2">
+          {activeTab === 'post' ? (
+            <>
+              <div>
+                <label htmlFor="pf-title" className="block text-xs font-semibold text-slate-700 mb-1">
+                  Post Title / Hook
+                </label>
                 <input
+                  id="pf-title"
                   type="text"
-                  maxLength={80}
-                  value={newTopicName}
-                  onChange={(e) => setNewTopicName(e.target.value)}
-                  placeholder="Enter new topic title..."
-                  className="flex-1 px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 min-h-[40px]"
+                  required
+                  maxLength={160}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g., Spring Admissions Campus Walkthrough"
+                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 h-10"
                 />
-                <button
-                  type="button"
-                  onClick={() => void handleQuickCreateTopic()}
-                  className={`px-3 py-2 text-xs font-semibold rounded-lg min-h-[40px] ${palette.primaryBtn}`}
-                >
-                  Add
-                </button>
-              </div>
-            ) : (
-              <select
-                id="post-topic-input"
-                value={topicId}
-                onChange={(e) => setTopicId(e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 min-h-[40px] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
-              >
-                {topics.length === 0 && <option value="">No topics available</option>}
-                {topics.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name} ({t.category})
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-
-          {/* Campus & Post Type */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label htmlFor="post-campus-input" className="text-xs font-semibold text-slate-700">
-                  Campus
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setAddingCampus((v) => !v)}
-                  className={`inline-flex items-center gap-1 text-xs font-semibold ${palette.accentText}`}
-                >
-                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{addingCampus ? 'Cancel' : 'New Campus'}</span>
-                </button>
               </div>
 
-              {addingCampus ? (
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    maxLength={80}
-                    value={newCampusName}
-                    onChange={(e) => setNewCampusName(e.target.value)}
-                    placeholder="Campus name..."
-                    className="flex-1 px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 min-h-[40px]"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => void handleQuickCreateCampus()}
-                    className={`px-3 py-2 text-xs font-semibold rounded-lg min-h-[40px] ${palette.primaryBtn}`}
-                  >
-                    Add
-                  </button>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {/* Topic */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label htmlFor="pf-topic" className="text-xs font-semibold text-slate-700">
+                      Topic
+                    </label>
+                    {canManageSettings && (
+                      <button
+                        type="button"
+                        onClick={() => setAddingTopic((v) => !v)}
+                        className={`text-[11px] font-semibold inline-flex items-center gap-0.5 ${palette.accentText}`}
+                      >
+                        <Plus className="w-3 h-3" />
+                        <span>{addingTopic ? 'Cancel' : 'New'}</span>
+                      </button>
+                    )}
+                  </div>
+                  {addingTopic ? (
+                    <div className="flex gap-1.5">
+                      <input
+                        type="text"
+                        value={newTopicName}
+                        onChange={(e) => setNewTopicName(e.target.value)}
+                        placeholder="Topic name"
+                        className="flex-1 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg h-9"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void handleQuickCreateTopic()}
+                        className={`px-2.5 text-xs font-semibold rounded-lg h-9 ${palette.primaryBtn}`}
+                      >
+                        Add
+                      </button>
+                    </div>
+                  ) : (
+                    <select
+                      id="pf-topic"
+                      value={topicId}
+                      onChange={(e) => setTopicId(e.target.value)}
+                      className="w-full px-2.5 py-1.5 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg h-9"
+                    >
+                      {topics.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
-              ) : (
-                <select
-                  id="post-campus-input"
-                  value={campusId}
-                  onChange={(e) => setCampusId(e.target.value)}
-                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 min-h-[40px] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
-                >
-                  {campuses.length === 0 && <option value="">No campuses available</option>}
-                  {campuses.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
 
-            <div>
-              <label
-                htmlFor="post-type-input"
-                className="block text-xs font-semibold text-slate-700 mb-1"
-              >
-                Post Type
-              </label>
-              <select
-                id="post-type-input"
-                value={postType}
-                onChange={(e) => setPostType(e.target.value as PostType)}
-                className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 min-h-[40px] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
-              >
-                {Object.values(PostType).map((type) => (
-                  <option key={type} value={type}>
-                    {type}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+                {/* Campus */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label htmlFor="pf-campus" className="text-xs font-semibold text-slate-700">
+                      Campus
+                    </label>
+                    {canManageSettings && (
+                      <button
+                        type="button"
+                        onClick={() => setAddingCampus((v) => !v)}
+                        className={`text-[11px] font-semibold inline-flex items-center gap-0.5 ${palette.accentText}`}
+                      >
+                        <Plus className="w-3 h-3" />
+                        <span>{addingCampus ? 'Cancel' : 'New'}</span>
+                      </button>
+                    )}
+                  </div>
+                  {addingCampus ? (
+                    <div className="flex gap-1.5">
+                      <input
+                        type="text"
+                        value={newCampusName}
+                        onChange={(e) => setNewCampusName(e.target.value)}
+                        placeholder="Campus name"
+                        className="flex-1 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg h-9"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void handleQuickCreateCampus()}
+                        className={`px-2.5 text-xs font-semibold rounded-lg h-9 ${palette.primaryBtn}`}
+                      >
+                        Add
+                      </button>
+                    </div>
+                  ) : (
+                    <select
+                      id="pf-campus"
+                      value={campusId}
+                      onChange={(e) => setCampusId(e.target.value)}
+                      className="w-full px-2.5 py-1.5 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg h-9"
+                    >
+                      {campuses.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
 
-          {/* Planned Date, Status, Actual Posting Date */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label
-                htmlFor="post-planned-date-input"
-                className="block text-xs font-semibold text-slate-700 mb-1"
-              >
-                Planned Date
-              </label>
-              <input
-                id="post-planned-date-input"
-                type="date"
-                required
-                value={plannedDate}
-                onChange={(e) => setPlannedDate(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg text-slate-900 min-h-[40px] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
-              />
-            </div>
+                {/* Format */}
+                <div>
+                  <label htmlFor="pf-type" className="block text-xs font-semibold text-slate-700 mb-1">
+                    Post Format
+                  </label>
+                  <select
+                    id="pf-type"
+                    value={postType}
+                    onChange={(e) => setPostType(e.target.value as PostType)}
+                    className="w-full px-2.5 py-1.5 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg h-9"
+                  >
+                    {Object.values(PostType).map((type) => (
+                      <option key={type} value={type}>
+                        {type}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
 
-            <div>
-              <label
-                htmlFor="post-status-input"
-                className="block text-xs font-semibold text-slate-700 mb-1"
-              >
-                Status
-              </label>
-              <select
-                id="post-status-input"
-                value={status}
-                onChange={(e) => {
-                  const next = e.target.value as PostStatus;
-                  setStatus(next);
-                  if (next === PostStatus.PostDone && !actualPostingDate) {
-                    setActualPostingDate(plannedDate || todayISO);
-                  }
-                }}
-                className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 min-h-[40px] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
-              >
-                <option value={PostStatus.Planned}>{settings.statusLabels.Planned}</option>
-                <option value={PostStatus.PostDone}>{settings.statusLabels.PostDone}</option>
-                <option value={PostStatus.NotProper}>{settings.statusLabels.NotProper}</option>
-              </select>
-            </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label
+                    htmlFor="pf-date"
+                    className="block text-xs font-semibold text-slate-700 mb-1"
+                  >
+                    Planned Date
+                  </label>
+                  <input
+                    id="pf-date"
+                    type="date"
+                    required
+                    value={plannedDate}
+                    onChange={(e) => {
+                      setPlannedDate(e.target.value);
+                      if (!editingPost) setStoryPlannedDate(e.target.value);
+                    }}
+                    className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-lg h-9"
+                  />
+                </div>
 
-            <div>
-              <div className="flex items-center justify-between mb-1">
+                <div>
+                  <label
+                    htmlFor="pf-time"
+                    className="block text-xs font-semibold text-slate-700 mb-1"
+                  >
+                    Planned Time
+                  </label>
+                  <input
+                    id="pf-time"
+                    type="time"
+                    required
+                    value={plannedTime}
+                    onChange={(e) => setPlannedTime(e.target.value)}
+                    className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-lg h-9"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="pf-status"
+                    className="block text-xs font-semibold text-slate-700 mb-1"
+                  >
+                    Post Status
+                  </label>
+                  <select
+                    id="pf-status"
+                    value={postStatus}
+                    onChange={(e) => {
+                      const next = e.target.value as WorkflowStatus;
+                      setPostStatus(next);
+                      if (isPublishedStatus(next) && !actualPostingDate) {
+                        setActualPostingDate(plannedDate || todayISO);
+                      }
+                    }}
+                    className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg h-9"
+                  >
+                    {WORKFLOW_STATUS_ORDER.map((st) => (
+                      <option key={st} value={st}>
+                        {WORKFLOW_STATUS_STYLES[st].label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="pf-actual"
+                    className="block text-xs font-semibold text-slate-700 mb-1"
+                  >
+                    Actual Date
+                  </label>
+                  <input
+                    id="pf-actual"
+                    type="date"
+                    value={actualPostingDate}
+                    onChange={(e) => setActualPostingDate(e.target.value)}
+                    className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-lg h-9"
+                  />
+                </div>
+              </div>
+
+              <div>
                 <label
-                  htmlFor="post-actual-date-input"
-                  className="text-xs font-semibold text-slate-700"
+                  htmlFor="pf-caption"
+                  className="block text-xs font-semibold text-slate-700 mb-1"
                 >
-                  Actual Date
+                  Post Caption &amp; Production Notes
                 </label>
-                {actualPostingDate && (
+                <textarea
+                  id="pf-caption"
+                  rows={2}
+                  maxLength={2000}
+                  value={captionNotes}
+                  onChange={(e) => setCaptionNotes(e.target.value)}
+                  placeholder="Write post caption, hashtags, or editing notes..."
+                  className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg resize-y"
+                />
+              </div>
+
+              {/* Post Creative Upload */}
+              <div>
+                <span className="block text-xs font-semibold text-slate-700 mb-1">
+                  Main Post Creative (Image or Video up to 25 MB)
+                </span>
+                <input
+                  ref={postFileInputRef}
+                  type="file"
+                  accept="image/*,video/*"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) validateAndSetMedia(f, 'post');
+                  }}
+                  className="hidden"
+                />
+                {activePostUrl ? (
+                  <div className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 flex items-center gap-3">
+                    {activePostType === 'video' ? (
+                      <div className="w-16 h-16 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+                        <Film className="w-6 h-6" />
+                      </div>
+                    ) : (
+                      <img
+                        src={activePostUrl}
+                        alt={activePostName || 'Post creative'}
+                        className="w-16 h-16 rounded-lg object-cover border border-slate-200 bg-white shrink-0"
+                      />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-semibold text-slate-800 truncate">
+                        {activePostName || 'Post Creative'}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        {postFile ? 'Ready to upload on save' : 'Uploaded to Firebase Storage'}
+                      </p>
+                      <div className="flex items-center gap-3 mt-1">
+                        <button
+                          type="button"
+                          onClick={() => postFileInputRef.current?.click()}
+                          className="text-[11px] font-semibold text-slate-700 underline"
+                        >
+                          Replace
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => clearMedia('post')}
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-700"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>Remove</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
                   <button
                     type="button"
-                    onClick={() => setActualPostingDate('')}
-                    className="text-[11px] text-slate-500 hover:text-slate-800"
+                    onClick={() => postFileInputRef.current?.click()}
+                    className="w-full py-2.5 px-3 rounded-xl border border-dashed border-slate-300 hover:border-slate-400 bg-slate-50/70 text-xs font-medium text-slate-600 flex items-center justify-center gap-2"
                   >
-                    Clear
+                    <ImagePlus className="w-4 h-4 text-slate-500" />
+                    <span>Upload Main Post Image or Video</span>
                   </button>
                 )}
               </div>
-              <input
-                id="post-actual-date-input"
-                type="date"
-                value={actualPostingDate}
-                onChange={(e) => setActualPostingDate(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg text-slate-900 min-h-[40px] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
-              />
-            </div>
-          </div>
-
-          {/* Caption / Notes */}
-          <div>
-            <label
-              htmlFor="post-caption-input"
-              className="block text-xs font-semibold text-slate-700 mb-1"
-            >
-              Caption &amp; Notes
-            </label>
-            <textarea
-              id="post-caption-input"
-              rows={3}
-              maxLength={2000}
-              value={captionNotes}
-              onChange={(e) => setCaptionNotes(e.target.value)}
-              placeholder="Write post caption draft, creative brief, hashtags, or review feedback..."
-              className="w-full px-3 py-2.5 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 resize-y"
-            />
-          </div>
-
-          {/* Optional Creative / Image Attachment */}
-          <div>
-            <span className="block text-xs font-semibold text-slate-700 mb-1.5">
-              Creative Attachment (Optional · stored in Firebase Storage)
-            </span>
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/png,image/jpeg,image/webp,image/gif"
-              onChange={handleSelectAttachment}
-              className="hidden"
-              aria-label="Upload post creative image"
-            />
-
-            {activePreviewUrl ? (
-              <div className="p-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center gap-3">
-                <img
-                  src={activePreviewUrl}
-                  alt={activeAttachmentName || 'Post attachment preview'}
-                  className="w-16 h-16 rounded-lg object-cover border border-slate-200 bg-white shrink-0"
+            </>
+          ) : (
+            <>
+              <div>
+                <label
+                  htmlFor="sf-title"
+                  className="block text-xs font-semibold text-slate-700 mb-1"
+                >
+                  Story Title / Frame Idea
+                </label>
+                <input
+                  id="sf-title"
+                  type="text"
+                  maxLength={160}
+                  value={storyTitle}
+                  onChange={(e) => setStoryTitle(e.target.value)}
+                  placeholder={title ? `${title} — Story` : 'e.g., Admissions Q&A Story'}
+                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg h-10"
                 />
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-slate-800 truncate">
-                    {activeAttachmentName || 'Attached Creative'}
-                  </p>
-                  <p className="text-[11px] text-slate-500">
-                    {pendingFile ? 'Ready to upload on save' : 'Stored in Firebase Storage'}
-                  </p>
-                  <div className="flex items-center gap-2 mt-1.5">
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="text-[11px] font-semibold text-slate-700 hover:text-slate-900 underline"
-                    >
-                      Replace
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleClearAttachment}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-700 hover:text-rose-800"
-                    >
-                      <Trash2 className="w-3 h-3" aria-hidden="true" />
-                      <span>Remove</span>
-                    </button>
-                  </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label
+                    htmlFor="sf-date"
+                    className="block text-xs font-semibold text-slate-700 mb-1"
+                  >
+                    Story Date
+                  </label>
+                  <input
+                    id="sf-date"
+                    type="date"
+                    value={storyPlannedDate}
+                    onChange={(e) => setStoryPlannedDate(e.target.value)}
+                    className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-lg h-9"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="sf-time"
+                    className="block text-xs font-semibold text-slate-700 mb-1"
+                  >
+                    Story Time
+                  </label>
+                  <input
+                    id="sf-time"
+                    type="time"
+                    value={storyPlannedTime}
+                    onChange={(e) => setStoryPlannedTime(e.target.value)}
+                    className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-lg h-9"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="sf-status"
+                    className="block text-xs font-semibold text-slate-700 mb-1"
+                  >
+                    Story Status
+                  </label>
+                  <select
+                    id="sf-status"
+                    value={storyStatus}
+                    onChange={(e) => setStoryStatus(e.target.value as WorkflowStatus)}
+                    className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg h-9"
+                  >
+                    {WORKFLOW_STATUS_ORDER.map((st) => (
+                      <option key={st} value={st}>
+                        {WORKFLOW_STATUS_STYLES[st].label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="w-full py-3 px-4 rounded-xl border border-dashed border-slate-300 hover:border-slate-400 bg-slate-50/60 hover:bg-slate-50 text-xs font-medium text-slate-600 flex items-center justify-center gap-2 transition-colors"
-              >
-                <ImagePlus className="w-4 h-4 text-slate-500" aria-hidden="true" />
-                <span>Attach post image / design mockup (PNG, JPG, WebP up to 5 MB)</span>
-              </button>
-            )}
-          </div>
 
-          <div className="pt-2 flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 border-t border-slate-100">
+              <div>
+                <label
+                  htmlFor="sf-caption"
+                  className="block text-xs font-semibold text-slate-700 mb-1"
+                >
+                  Story Caption, Sticker Link &amp; Notes
+                </label>
+                <textarea
+                  id="sf-caption"
+                  rows={2}
+                  maxLength={1500}
+                  value={storyCaptionNotes}
+                  onChange={(e) => setStoryCaptionNotes(e.target.value)}
+                  placeholder="Story text overlay, poll prompt, link sticker URL, or notes..."
+                  className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg resize-y"
+                />
+              </div>
+
+              {/* Separate Story Creative Upload */}
+              <div>
+                <span className="block text-xs font-semibold text-slate-700 mb-1">
+                  Separate Story Creative (9:16 Image or Video up to 25 MB)
+                </span>
+                <input
+                  ref={storyFileInputRef}
+                  type="file"
+                  accept="image/*,video/*"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) validateAndSetMedia(f, 'story');
+                  }}
+                  className="hidden"
+                />
+                {activeStoryUrl ? (
+                  <div className="p-2.5 rounded-xl border border-violet-200 bg-violet-50/60 flex items-center gap-3">
+                    {activeStoryType === 'video' ? (
+                      <div className="w-16 h-16 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+                        <Film className="w-6 h-6" />
+                      </div>
+                    ) : (
+                      <img
+                        src={activeStoryUrl}
+                        alt={activeStoryName || 'Story creative'}
+                        className="w-16 h-16 rounded-lg object-cover border border-violet-200 bg-white shrink-0"
+                      />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-semibold text-slate-800 truncate">
+                        {activeStoryName || 'Story Creative'}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        {storyFile ? 'Ready to upload on save' : 'Uploaded separately in Storage'}
+                      </p>
+                      <div className="flex items-center gap-3 mt-1">
+                        <button
+                          type="button"
+                          onClick={() => storyFileInputRef.current?.click()}
+                          className="text-[11px] font-semibold text-violet-800 underline"
+                        >
+                          Replace Story Media
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => clearMedia('story')}
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-700"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>Remove</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => storyFileInputRef.current?.click()}
+                    className="w-full py-2.5 px-3 rounded-xl border border-dashed border-violet-300 hover:border-violet-400 bg-violet-50/40 text-xs font-medium text-violet-800 flex items-center justify-center gap-2"
+                  >
+                    <ImagePlus className="w-4 h-4 text-violet-600" />
+                    <span>Upload Separate Story Image or Video</span>
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+
+          {/* Footer */}
+          <div className="pt-3 flex flex-col-reverse sm:flex-row sm:justify-between sm:items-center gap-2 border-t border-slate-100">
             <button
               type="button"
-              disabled={submitting}
-              onClick={onClose}
-              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors min-h-[40px]"
+              onClick={() => setActiveTab(activeTab === 'post' ? 'story' : 'post')}
+              className="text-xs font-semibold text-slate-600 hover:text-slate-900 underline text-center sm:text-left"
             >
-              Cancel
+              {activeTab === 'post' ? 'Next: Configure Related Story →' : '← Back to Main Post'}
             </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className={`inline-flex items-center justify-center gap-2 px-5 py-2 text-sm font-semibold rounded-lg transition-all min-h-[40px] disabled:opacity-60 ${palette.primaryBtn}`}
-            >
-              {submitting && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
-              <span>
-                {submitting
-                  ? 'Saving...'
-                  : editingPost
-                  ? 'Save Changes'
-                  : 'Create Post'}
-              </span>
-            </button>
+
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={onClose}
+                className="px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg h-9"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className={`inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg h-9 disabled:opacity-60 ${palette.primaryBtn}`}
+              >
+                {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />}
+                <span>
+                  {submitting
+                    ? 'Saving...'
+                    : editingPost
+                    ? 'Save Changes'
+                    : 'Save Post & Story'}
+                </span>
+              </button>
+            </div>
           </div>
         </form>
       </div>
