@@ -1,10 +1,12 @@
 import confetti from 'canvas-confetti';
 import {
   createUserWithEmailAndPassword,
+  getRedirectResult,
   onAuthStateChanged,
   sendEmailVerification,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   updateProfile,
   User,
@@ -111,6 +113,7 @@ interface PlannerContextValue {
   authReady: boolean;
   authLoading: boolean;
   authError: string | null;
+  showGoogleRedirectFallback: boolean;
   needsVerification: boolean;
   loadingData: boolean;
   publicBranding: PublicBrandingCache;
@@ -127,6 +130,7 @@ interface PlannerContextValue {
   dismissToast: () => void;
   showToast: (toast: Omit<ToastNotification, 'id'>) => void;
   signInWithGoogle: (requestMessage?: string) => Promise<void>;
+  signInWithGoogleRedirect: (requestMessage?: string) => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   requestAccessWithEmail: (input: RequestAccessEmailInput) => Promise<void>;
   resendVerificationEmail: () => Promise<void>;
@@ -215,6 +219,107 @@ interface PlannerContextValue {
 const PlannerContext = createContext<PlannerContextValue | null>(null);
 
 const PENDING_REQUEST_CACHE_KEY = 'almiftah_pending_request_meta_v1';
+const GOOGLE_REDIRECT_PENDING_KEY = 'almiftah_google_redirect_pending_v1';
+
+function getEffectiveUserEmail(firebaseUser: User | null | undefined): string {
+  if (!firebaseUser) return '';
+  if (firebaseUser.email && firebaseUser.email.trim()) {
+    return firebaseUser.email.trim();
+  }
+  const providerEmail = firebaseUser.providerData?.find((p) => p?.email?.trim())?.email;
+  return providerEmail ? providerEmail.trim() : '';
+}
+
+function formatGoogleAuthError(err: unknown): {
+  code: string;
+  message: string;
+  canOfferRedirect: boolean;
+} {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code || '')
+      : '';
+  const rawMsg = err instanceof Error ? err.message : 'Unable to complete Google sign-in.';
+  const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+
+  if (code === 'auth/unauthorized-domain' || rawMsg.includes('auth/unauthorized-domain')) {
+    return {
+      code: 'auth/unauthorized-domain',
+      message: `Domain "${host}" is not authorized in Firebase Authentication → Settings → Authorized domains.`,
+      canOfferRedirect: false,
+    };
+  }
+  if (code === 'auth/operation-not-allowed' || rawMsg.includes('auth/operation-not-allowed')) {
+    return {
+      code: 'auth/operation-not-allowed',
+      message:
+        'Google Sign-In is disabled in Firebase Authentication. Enable the Google provider in Firebase Console.',
+      canOfferRedirect: false,
+    };
+  }
+  if (code === 'auth/popup-blocked' || rawMsg.includes('auth/popup-blocked')) {
+    return {
+      code: 'auth/popup-blocked',
+      message: 'Browser blocked the Google sign-in popup. Trying full-page Google redirect sign-in instead.',
+      canOfferRedirect: true,
+    };
+  }
+  if (
+    code === 'auth/popup-closed-by-user' ||
+    rawMsg.includes('auth/popup-closed-by-user') ||
+    code === 'auth/cancelled-popup-request' ||
+    rawMsg.includes('auth/cancelled-popup-request')
+  ) {
+    return {
+      code: code || 'auth/popup-closed-by-user',
+      message:
+        'Google sign-in popup closed before completing. If your browser blocks popups, tap "Try Google Redirect Sign-In" below.',
+      canOfferRedirect: true,
+    };
+  }
+  if (
+    code === 'auth/operation-not-supported-in-this-environment' ||
+    rawMsg.includes('operation-not-supported-in-this-environment')
+  ) {
+    return {
+      code: 'auth/operation-not-supported-in-this-environment',
+      message: 'This browser environment does not support sign-in popups. Use Google Redirect Sign-In below.',
+      canOfferRedirect: true,
+    };
+  }
+  if (
+    code === 'auth/account-exists-with-different-credential' ||
+    rawMsg.includes('auth/account-exists-with-different-credential')
+  ) {
+    return {
+      code: 'auth/account-exists-with-different-credential',
+      message:
+        'An account with this email already exists using a different sign-in method. Sign in with your email and password first.',
+      canOfferRedirect: false,
+    };
+  }
+  if (code === 'auth/network-request-failed' || rawMsg.includes('auth/network-request-failed')) {
+    return {
+      code: 'auth/network-request-failed',
+      message: 'Network error while contacting Google Sign-In. Check your internet connection and try again.',
+      canOfferRedirect: false,
+    };
+  }
+  if (code === 'auth/internal-error' || rawMsg.includes('auth/internal-error')) {
+    return {
+      code: 'auth/internal-error',
+      message:
+        'Google Sign-In hit a browser error (often caused by blocked third-party cookies or extensions). Try disabling blockers or use Google Redirect Sign-In below.',
+      canOfferRedirect: true,
+    };
+  }
+
+  return {
+    code,
+    message: code ? `${rawMsg} (${code})` : rawMsg,
+    canOfferRedirect: true,
+  };
+}
 
 function getBrowserNotificationPermission(): NotificationPermissionState {
   if (typeof window === 'undefined' || typeof Notification === 'undefined') {
@@ -250,6 +355,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
   const [authReady, setAuthReady] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [showGoogleRedirectFallback, setShowGoogleRedirectFallback] = useState(false);
   const [needsVerification, setNeedsVerification] = useState(false);
   const [loadingData, setLoadingData] = useState(true);
 
@@ -304,14 +410,14 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
   const isAdmin = useMemo(() => {
     if (!user || !account) return false;
     return (
-      isBootstrapAdminEmail(user.email) ||
+      isBootstrapAdminEmail(getEffectiveUserEmail(user)) ||
       (account.role === 'admin' && account.approvalStatus === 'approved')
     );
   }, [user, account]);
 
   const isApproved = useMemo(() => {
     if (!user || !account) return false;
-    return isBootstrapAdminEmail(user.email) || account.approvalStatus === 'approved';
+    return isBootstrapAdminEmail(getEffectiveUserEmail(user)) || account.approvalStatus === 'approved';
   }, [user, account]);
 
   const canEditPosts = useMemo(
@@ -337,7 +443,8 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
   const ensureUserAccountDoc = useCallback(async (firebaseUser: User): Promise<UserAccount> => {
     const uid = firebaseUser.uid;
     const userRef = doc(db, 'users', uid);
-    const bootstrapAdmin = isBootstrapAdminEmail(firebaseUser.email);
+    const effectiveEmail = getEffectiveUserEmail(firebaseUser);
+    const bootstrapAdmin = isBootstrapAdminEmail(effectiveEmail);
 
     let cachedMeta: { displayName?: string; requestMessage?: string } = { ...pendingMetaRef.current };
     try {
@@ -348,7 +455,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
           displayName?: string;
           requestMessage?: string;
         };
-        if (parsed.email?.toLowerCase() === firebaseUser.email?.toLowerCase()) {
+        if (parsed.email?.toLowerCase() === effectiveEmail.toLowerCase()) {
           cachedMeta = {
             displayName: cachedMeta.displayName || parsed.displayName,
             requestMessage: cachedMeta.requestMessage || parsed.requestMessage,
@@ -365,11 +472,11 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       const safeName = (
         cachedMeta.displayName ||
         firebaseUser.displayName ||
-        (bootstrapAdmin ? 'Academy Admin' : firebaseUser.email?.split('@')[0] || 'Team Member')
+        (bootstrapAdmin ? 'Academy Admin' : effectiveEmail.split('@')[0] || 'Team Member')
       )
         .trim()
         .slice(0, 100);
-      const safeEmail = (firebaseUser.email || '').trim().slice(0, 160);
+      const safeEmail = effectiveEmail.trim().slice(0, 160);
       const safeRequestMsg = (cachedMeta.requestMessage || '').trim().slice(0, 300);
 
       const newAccount: UserAccount = {
@@ -403,31 +510,54 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     }
 
     const data = snap.data();
-    if (bootstrapAdmin && (data.role !== 'admin' || data.approvalStatus !== 'approved')) {
+    const adminPerms: UserPermissions = {
+      canCreateEditPosts: true,
+      canDeletePosts: true,
+      canManageSettings: true,
+    };
+
+    if (bootstrapAdmin) {
+      const needsAdminSync =
+        data.role !== 'admin' ||
+        data.approvalStatus !== 'approved' ||
+        data.permissions?.canCreateEditPosts !== true ||
+        data.permissions?.canDeletePosts !== true ||
+        data.permissions?.canManageSettings !== true ||
+        !data.createdAt ||
+        !data.createdAtIso;
       const nowIso = new Date().toISOString();
-      const adminPerms = {
-        canCreateEditPosts: true,
-        canDeletePosts: true,
-        canManageSettings: true,
-      };
-      await updateDoc(userRef, {
-        role: 'admin',
-        approvalStatus: 'approved',
-        permissions: adminPerms,
-        reviewedBy: 'system-bootstrap',
-        reviewedAtIso: nowIso,
-        updatedAt: serverTimestamp(),
-      });
+
+      if (needsAdminSync) {
+        try {
+          await updateDoc(userRef, {
+            displayName: String(data.displayName || firebaseUser.displayName || 'Academy Admin')
+              .trim()
+              .slice(0, 100),
+            role: 'admin',
+            approvalStatus: 'approved',
+            permissions: adminPerms,
+            reviewedBy: String(data.reviewedBy || 'system-bootstrap'),
+            reviewedAtIso: String(data.reviewedAtIso || nowIso),
+            ...(!data.createdAt ? { createdAt: serverTimestamp() } : {}),
+            ...(!data.createdAtIso ? { createdAtIso: nowIso } : {}),
+            ...(data.requestMessage === undefined ? { requestMessage: '' } : {}),
+            updatedAt: serverTimestamp(),
+          });
+        } catch (syncErr) {
+          console.warn('Bootstrap admin profile sync warning:', syncErr);
+        }
+      }
+
       return {
         uid: String(data.uid || uid),
         displayName: String(data.displayName || firebaseUser.displayName || 'Academy Admin'),
-        email: String(data.email || firebaseUser.email || ''),
+        email: String(data.email || effectiveEmail),
         role: 'admin',
         approvalStatus: 'approved',
         requestMessage: String(data.requestMessage || ''),
         permissions: adminPerms,
-        reviewedBy: 'system-bootstrap',
-        reviewedAtIso: nowIso,
+        reviewedBy: String(data.reviewedBy || 'system-bootstrap'),
+        reviewedAtIso: String(data.reviewedAtIso || nowIso),
         createdAtIso: String(data.createdAtIso || nowIso),
       };
     }
@@ -435,7 +565,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     return {
       uid: String(data.uid || uid),
       displayName: String(data.displayName || firebaseUser.displayName || 'Team Member'),
-      email: String(data.email || firebaseUser.email || ''),
+      email: String(data.email || effectiveEmail),
       role: data.role === 'admin' ? 'admin' : 'user',
       approvalStatus: data.approvalStatus || 'pending',
       requestMessage: String(data.requestMessage || ''),
@@ -479,6 +609,72 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     return () => unsubPublic();
   }, []);
 
+  // Handle Google Redirect Sign-In results (used on mobile/PWA when popups are blocked)
+  useEffect(() => {
+    let active = true;
+    const hadPendingRedirect = (() => {
+      try {
+        return sessionStorage.getItem(GOOGLE_REDIRECT_PENDING_KEY) === '1';
+      } catch {
+        return false;
+      }
+    })();
+
+    getRedirectResult(auth)
+      .then(async (result) => {
+        try {
+          sessionStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY);
+        } catch {
+          // Ignore
+        }
+        if (!active) return;
+
+        if (result?.user) {
+          setAuthError(null);
+          setShowGoogleRedirectFallback(false);
+          try {
+            await result.user.getIdToken(true);
+          } catch {
+            // Ignore token refresh issue here; onAuthStateChanged also checks claims
+          }
+          return;
+        }
+
+        if (hadPendingRedirect && !auth.currentUser) {
+          const msg =
+            'Google redirect sign-in returned without an active session. Your mobile browser may be blocking cross-site cookies/storage—please use standard Chrome or Safari and tap "Continue with Google".';
+          setAuthError(msg);
+          setShowGoogleRedirectFallback(true);
+          showToast({
+            type: 'error',
+            title: 'Google Sign-In Incomplete',
+            message: msg,
+          });
+        }
+      })
+      .catch((err) => {
+        try {
+          sessionStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY);
+        } catch {
+          // Ignore
+        }
+        if (!active) return;
+        console.error('Google redirect result error:', err);
+        const formatted = formatGoogleAuthError(err);
+        setAuthError(formatted.message);
+        setShowGoogleRedirectFallback(formatted.canOfferRedirect);
+        showToast({
+          type: 'error',
+          title: 'Google Sign-In Failed',
+          message: formatted.message,
+        });
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [showToast]);
+
   // Auth listener + real-time user account listener
   useEffect(() => {
     void testConnection();
@@ -504,6 +700,18 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
 
       setUser(firebaseUser);
 
+      // Google accounts can occasionally need a reload before emailVerified updates on linked accounts
+      const usesGoogleProvider = firebaseUser.providerData?.some(
+        (p) => p.providerId === 'google.com'
+      );
+      if (usesGoogleProvider && !firebaseUser.emailVerified) {
+        try {
+          await firebaseUser.reload();
+        } catch {
+          // Ignore reload failure
+        }
+      }
+
       if (!firebaseUser.emailVerified) {
         setAccount(null);
         setAllUsers([]);
@@ -515,29 +723,52 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
 
       setNeedsVerification(false);
       setAuthError(null);
+      setShowGoogleRedirectFallback(false);
 
       try {
         const tokenResult = await firebaseUser.getIdTokenResult();
-        if (!tokenResult.claims.email_verified) {
+        if (!tokenResult.claims.email_verified || !tokenResult.claims.email) {
           await firebaseUser.getIdToken(true);
         }
         const ensured = await ensureUserAccountDoc(firebaseUser);
         setAccount(ensured);
         setAuthReady(true);
 
+        const effectiveEmail = getEffectiveUserEmail(firebaseUser);
+        const bootstrapAdmin = isBootstrapAdminEmail(effectiveEmail);
         const userRef = doc(db, 'users', firebaseUser.uid);
+
         unsubAccount = onSnapshot(
           userRef,
           (snap) => {
             if (!snap.exists()) {
-              setAccount(null);
+              setAccount(bootstrapAdmin ? ensured : null);
               return;
             }
             const data = snap.data();
+            if (bootstrapAdmin) {
+              setAccount({
+                uid: String(data.uid || firebaseUser.uid),
+                displayName: String(data.displayName || firebaseUser.displayName || 'Academy Admin'),
+                email: String(data.email || effectiveEmail),
+                role: 'admin',
+                approvalStatus: 'approved',
+                requestMessage: String(data.requestMessage || ''),
+                permissions: {
+                  canCreateEditPosts: true,
+                  canDeletePosts: true,
+                  canManageSettings: true,
+                },
+                reviewedBy: String(data.reviewedBy || 'system-bootstrap'),
+                reviewedAtIso: String(data.reviewedAtIso || ''),
+                createdAtIso: String(data.createdAtIso || ''),
+              });
+              return;
+            }
             setAccount({
               uid: String(data.uid || firebaseUser.uid),
               displayName: String(data.displayName || firebaseUser.displayName || 'Team Member'),
-              email: String(data.email || firebaseUser.email || ''),
+              email: String(data.email || effectiveEmail),
               role: data.role === 'admin' ? 'admin' : 'user',
               approvalStatus: data.approvalStatus || 'pending',
               requestMessage: String(data.requestMessage || ''),
@@ -557,9 +788,16 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
         );
       } catch (err) {
         console.error('Failed to initialize account:', err);
-        setAuthError(
-          err instanceof Error ? err.message : 'Unable to load your account profile.'
-        );
+        const message =
+          err instanceof Error
+            ? `Signed in, but failed to initialize your account profile: ${err.message}`
+            : 'Unable to load your account profile.';
+        setAuthError(message);
+        showToast({
+          type: 'error',
+          title: 'Account Initialization Failed',
+          message,
+        });
         setLoadingData(false);
         setAuthReady(true);
       }
@@ -569,7 +807,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       unsubAuth();
       unsubAccount?.();
     };
-  }, [ensureUserAccountDoc]);
+  }, [ensureUserAccountDoc, showToast]);
 
   const ensureWorkspaceSeeded = useCallback(async (userAccount: UserAccount) => {
     const userCanManage =
@@ -1285,7 +1523,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
   };
 
   // Auth Methods
-  const signInWithGoogle = async (requestMessage?: string) => {
+  const signInWithGoogleRedirect = async (requestMessage?: string) => {
     setAuthLoading(true);
     setAuthError(null);
     setNeedsVerification(false);
@@ -1293,24 +1531,90 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       pendingMetaRef.current = { requestMessage };
     }
     try {
+      try {
+        sessionStorage.setItem(GOOGLE_REDIRECT_PENDING_KEY, '1');
+      } catch {
+        // Ignore storage error
+      }
+      await signInWithRedirect(auth, googleProvider);
+    } catch (err) {
+      try {
+        sessionStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY);
+      } catch {
+        // Ignore
+      }
+      console.error('Google redirect sign-in error:', err);
+      const formatted = formatGoogleAuthError(err);
+      setAuthError(formatted.message);
+      showToast({
+        type: 'error',
+        title: 'Google Sign-In Failed',
+        message: formatted.message,
+      });
+      setAuthLoading(false);
+    }
+  };
+
+  const signInWithGoogle = async (requestMessage?: string) => {
+    setAuthLoading(true);
+    setAuthError(null);
+    setShowGoogleRedirectFallback(false);
+    setNeedsVerification(false);
+    if (requestMessage) {
+      pendingMetaRef.current = { requestMessage };
+    }
+    try {
       const cred = await signInWithPopup(auth, googleProvider);
-      if (cred.user.email && requestMessage) {
+      const effectiveEmail = getEffectiveUserEmail(cred.user);
+      if (effectiveEmail && requestMessage) {
         try {
           localStorage.setItem(
             PENDING_REQUEST_CACHE_KEY,
-            JSON.stringify({ email: cred.user.email, requestMessage })
+            JSON.stringify({ email: effectiveEmail, requestMessage })
           );
         } catch {
           // Ignore
         }
       }
+      await cred.user.getIdToken(true);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to complete Google sign-in.';
-      setAuthError(
-        msg.includes('popup-closed-by-user')
-          ? 'Sign-in popup was closed before completing.'
-          : msg
-      );
+      console.error('Google popup sign-in error:', err);
+      const formatted = formatGoogleAuthError(err);
+
+      // Automatically fall back to redirect when popup is blocked or unsupported (e.g. standalone PWA)
+      if (
+        formatted.code === 'auth/popup-blocked' ||
+        formatted.code === 'auth/operation-not-supported-in-this-environment'
+      ) {
+        try {
+          try {
+            sessionStorage.setItem(GOOGLE_REDIRECT_PENDING_KEY, '1');
+          } catch {
+            // Ignore
+          }
+          await signInWithRedirect(auth, googleProvider);
+          return;
+        } catch (redirectErr) {
+          console.error('Google fallback redirect error:', redirectErr);
+          const redirectFormatted = formatGoogleAuthError(redirectErr);
+          setAuthError(redirectFormatted.message);
+          setShowGoogleRedirectFallback(redirectFormatted.canOfferRedirect);
+          showToast({
+            type: 'error',
+            title: 'Google Sign-In Failed',
+            message: redirectFormatted.message,
+          });
+          return;
+        }
+      }
+
+      setAuthError(formatted.message);
+      setShowGoogleRedirectFallback(formatted.canOfferRedirect);
+      showToast({
+        type: 'error',
+        title: 'Google Sign-In Failed',
+        message: formatted.message,
+      });
     } finally {
       setAuthLoading(false);
     }
@@ -2418,6 +2722,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
         authReady,
         authLoading,
         authError,
+        showGoogleRedirectFallback,
         needsVerification,
         loadingData,
         publicBranding,
@@ -2434,6 +2739,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
         dismissToast,
         showToast,
         signInWithGoogle,
+        signInWithGoogleRedirect,
         signInWithEmail,
         requestAccessWithEmail,
         resendVerificationEmail,

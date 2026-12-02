@@ -1,9 +1,6 @@
 export const PRIMARY_ADMIN_EMAIL = 'arslanjatt@gmail.com';
 
-export const BOOTSTRAP_ADMIN_EMAILS = [
-  'arslanjatt@gmail.com',
-  'arslanjatt0225@gmail.com',
-] as const;
+export const BOOTSTRAP_ADMIN_EMAILS = ['arslanjatt@gmail.com'] as const;
 
 export const WORKSPACE_ID = 'almiftah';
 

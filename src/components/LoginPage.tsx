@@ -30,6 +30,7 @@ export function LoginPage() {
     account,
     publicBranding,
     signInWithGoogle,
+    signInWithGoogleRedirect,
     signInWithEmail,
     requestAccessWithEmail,
     resendVerificationEmail,
@@ -38,6 +39,7 @@ export function LoginPage() {
     updateOwnPendingRequest,
     authLoading,
     authError,
+    showGoogleRedirectFallback,
     needsVerification,
   } = usePlanner();
 
@@ -257,6 +259,15 @@ export function LoginPage() {
                       : 'Please contact the academy administrator if you believe you need workspace access.'}
                   </p>
                 </div>
+
+                {authError && (
+                  <div
+                    role="alert"
+                    className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium"
+                  >
+                    {authError}
+                  </div>
+                )}
 
                 {account.approvalStatus === 'pending' && (
                   <form
@@ -536,6 +547,21 @@ export function LoginPage() {
                       : 'Request Access with Google'}
                   </span>
                 </button>
+
+                {showGoogleRedirectFallback && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void signInWithGoogleRedirect(
+                        mode === 'request' ? requestMessage : undefined
+                      )
+                    }
+                    disabled={authLoading}
+                    className="w-full py-2 px-3 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold transition-colors disabled:opacity-60"
+                  >
+                    Having popup trouble on mobile? Try Google Redirect Sign-In
+                  </button>
+                )}
 
                 <div className="pt-2 border-t border-slate-100 flex items-center gap-2 text-[11px] text-slate-500">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />

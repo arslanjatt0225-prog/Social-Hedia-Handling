@@ -39,7 +39,7 @@ service cloud.firestore {
 
     function isBootstrapAdmin() {
       return hasVerifiedTokenEmail()
-        && request.auth.token.email.lower() in ['arslanjatt@gmail.com', 'arslanjatt0225@gmail.com'];
+        && request.auth.token.email.lower() in ['arslanjatt@gmail.com'];
     }
 
     function requesterUserExists() {
@@ -556,8 +556,9 @@ service cloud.firestore {
         && isValidUserAccount(incoming(), userId)
         && incoming().uid == existing().uid
         && incoming().email == existing().email
-        && incoming().createdAt == existing().createdAt
-        && incoming().createdAtIso == existing().createdAtIso
+        && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
+        && (!('createdAtIso' in existing()) || incoming().createdAtIso == existing().createdAtIso)
+        && (!('requestMessage' in existing()) || incoming().requestMessage == existing().requestMessage)
         && incoming().updatedAt == request.time
         && (
           (
@@ -569,6 +570,9 @@ service cloud.firestore {
               'permissions',
               'reviewedBy',
               'reviewedAtIso',
+              'createdAt',
+              'createdAtIso',
+              'requestMessage',
               'updatedAt'
             ])
           )
