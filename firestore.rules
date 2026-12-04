@@ -140,8 +140,18 @@ service cloud.firestore {
       return val is string && val.size() == 5 && val.matches('^\\d{2}:\\d{2}$');
     }
 
-    function isValidHttpsOrEmpty(val) {
-      return val is string && val.size() <= 2000 && (val == '' || val.matches('^https://.*'));
+    function isValidLogoUrlOrDataUrl(val) {
+      return val is string && (
+        (val.size() <= 2000 && (val == '' || val.matches('^https://.*')))
+        || (val.size() <= 280000 && val.matches('^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$'))
+      );
+    }
+
+    function isValidCreativeUrlOrDataUrl(val) {
+      return val is string && (
+        (val.size() <= 2000 && (val == '' || val.matches('^https://.*')))
+        || (val.size() <= 350000 && val.matches('^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$'))
+      );
     }
 
     function isValidUserPermissions(perms) {
@@ -286,11 +296,11 @@ service cloud.firestore {
         && data.workspaceId == workspaceId
         && data.academyName is string && data.academyName.size() >= 1 && data.academyName.size() <= 100
         && data.tagline is string && data.tagline.size() <= 160
-        && isValidHttpsOrEmpty(data.logoUrl)
+        && isValidLogoUrlOrDataUrl(data.logoUrl)
         && data.logoStoragePath is string && data.logoStoragePath.size() <= 300
-        && (!('logo192Url' in data) || isValidHttpsOrEmpty(data.logo192Url))
-        && (!('logo512Url' in data) || isValidHttpsOrEmpty(data.logo512Url))
-        && (!('logoMaskable512Url' in data) || isValidHttpsOrEmpty(data.logoMaskable512Url))
+        && (!('logo192Url' in data) || isValidLogoUrlOrDataUrl(data.logo192Url))
+        && (!('logo512Url' in data) || isValidLogoUrlOrDataUrl(data.logo512Url))
+        && (!('logoMaskable512Url' in data) || isValidLogoUrlOrDataUrl(data.logoMaskable512Url))
         && (!('logo192StoragePath' in data) || (data.logo192StoragePath is string && data.logo192StoragePath.size() <= 300))
         && (!('logo512StoragePath' in data) || (data.logo512StoragePath is string && data.logo512StoragePath.size() <= 300))
         && (!('logoMaskable512StoragePath' in data) || (data.logoMaskable512StoragePath is string && data.logoMaskable512StoragePath.size() <= 300))
@@ -336,10 +346,10 @@ service cloud.firestore {
         && data.workspaceId == workspaceId
         && data.academyName is string && data.academyName.size() >= 1 && data.academyName.size() <= 100
         && data.tagline is string && data.tagline.size() <= 160
-        && isValidHttpsOrEmpty(data.logoUrl)
-        && isValidHttpsOrEmpty(data.logo192Url)
-        && isValidHttpsOrEmpty(data.logo512Url)
-        && isValidHttpsOrEmpty(data.logoMaskable512Url)
+        && isValidLogoUrlOrDataUrl(data.logoUrl)
+        && isValidLogoUrlOrDataUrl(data.logo192Url)
+        && isValidLogoUrlOrDataUrl(data.logo512Url)
+        && isValidLogoUrlOrDataUrl(data.logoMaskable512Url)
         && data.logoVersion is int && data.logoVersion >= 1
         && data.logoShape is string && data.logoShape in ['circle', 'square']
         && isValidPalette(data.themePalette)
@@ -448,7 +458,7 @@ service cloud.firestore {
         && isValidWorkflowStatus(data.postStatus)
         && data.captionNotes is string && data.captionNotes.size() <= 2000
         && isValidOptionalDateString(data.actualPostingDate)
-        && isValidHttpsOrEmpty(data.postCreativeUrl)
+        && isValidCreativeUrlOrDataUrl(data.postCreativeUrl)
         && data.postCreativeStoragePath is string && data.postCreativeStoragePath.size() <= 300
         && data.postCreativeName is string && data.postCreativeName.size() <= 160
         && isValidCreativeType(data.postCreativeType)
@@ -457,7 +467,7 @@ service cloud.firestore {
         && isValidDateString(data.storyPlannedDate)
         && isValidTimeString(data.storyPlannedTime)
         && data.storyCaptionNotes is string && data.storyCaptionNotes.size() <= 1500
-        && isValidHttpsOrEmpty(data.storyCreativeUrl)
+        && isValidCreativeUrlOrDataUrl(data.storyCreativeUrl)
         && data.storyCreativeStoragePath is string && data.storyCreativeStoragePath.size() <= 300
         && data.storyCreativeName is string && data.storyCreativeName.size() <= 160
         && isValidCreativeType(data.storyCreativeType)

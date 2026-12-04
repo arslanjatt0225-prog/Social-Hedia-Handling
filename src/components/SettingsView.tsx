@@ -113,11 +113,11 @@ export function SettingsView({ activeTab, onChangeTab }: SettingsViewProps) {
       });
       return;
     }
-    if (file.size > 2 * 1024 * 1024) {
+    if (file.size > 5 * 1024 * 1024) {
       showToast({
         type: 'error',
         title: 'File too large',
-        message: 'Logo image must be smaller than 2 MB.',
+        message: 'Logo image must be smaller than 5 MB.',
       });
       return;
     }
@@ -318,13 +318,28 @@ export function SettingsView({ activeTab, onChangeTab }: SettingsViewProps) {
                     <span>{settings.logoUrl || pendingFile ? 'Change Logo' : 'Upload Logo'}</span>
                   </button>
                   {pendingFile && (
-                    <button
-                      type="button"
-                      onClick={handleCancelPendingLogo}
-                      className="px-2.5 py-1.5 text-xs text-slate-600 bg-white border border-slate-200 rounded-lg"
-                    >
-                      Discard
-                    </button>
+                    <>
+                      <button
+                        type="submit"
+                        disabled={savingBranding || !academyName.trim()}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg disabled:opacity-50 ${palette.primaryBtn}`}
+                      >
+                        {savingBranding ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Check className="w-3.5 h-3.5" />
+                        )}
+                        <span>Apply &amp; Save Logo</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleCancelPendingLogo}
+                        disabled={savingBranding}
+                        className="px-2.5 py-1.5 text-xs text-slate-600 bg-white border border-slate-200 rounded-lg disabled:opacity-50"
+                      >
+                        Discard
+                      </button>
+                    </>
                   )}
                   {settings.logoUrl && !pendingFile && (
                     <button
@@ -337,6 +352,15 @@ export function SettingsView({ activeTab, onChangeTab }: SettingsViewProps) {
                     </button>
                   )}
                 </div>
+                {pendingFile ? (
+                  <p className="text-[11px] font-medium text-emerald-700">
+                    Selected: {pendingFile.name} ({Math.max(1, Math.round(pendingFile.size / 1024))} KB)
+                  </p>
+                ) : (
+                  <p className="text-[11px] text-slate-500">
+                    PNG, JPG, WebP or SVG • Logos up to 200 KB save at full quality (up to 5 MB auto-optimized)
+                  </p>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-2">
@@ -406,8 +430,9 @@ export function SettingsView({ activeTab, onChangeTab }: SettingsViewProps) {
                   Global Logo &amp; App Icon Sync
                 </p>
                 <p>
-                  Uploading a logo automatically updates the sidebar, header, login page, browser
-                  tab favicon, and mobile PWA icons (192×192, 512×512, and maskable).
+                  Logos up to 200 KB upload at full original quality (and larger images up to 5 MB
+                  are auto-optimized), automatically updating the sidebar, header, login page,
+                  favicon, and mobile PWA icons (192×192, 512×512, and maskable).
                 </p>
                 <p className="text-[11px] text-slate-500">
                   Note: If the app is already installed on an Android home screen, Android

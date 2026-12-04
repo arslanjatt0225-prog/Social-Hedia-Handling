@@ -72,8 +72,13 @@ export function DynamicPWAHead() {
     const appleTouchHref = activeLogo192
       ? appendVersionParam(activeLogo192, version)
       : `/apple-touch-icon.png?v=${version}`;
+    const iconType = iconHref.startsWith('data:image/webp')
+      ? 'image/webp'
+      : iconHref.startsWith('data:image/jpeg')
+      ? 'image/jpeg'
+      : 'image/png';
 
-    upsertLinkTag('icon', iconHref, '192x192', 'image/png');
+    upsertLinkTag('icon', iconHref, '192x192', iconType);
     upsertLinkTag('shortcut icon', iconHref);
     upsertLinkTag('apple-touch-icon', appleTouchHref, '180x180');
     upsertLinkTag('manifest', `/manifest.webmanifest?v=${encodeURIComponent(String(version))}`);

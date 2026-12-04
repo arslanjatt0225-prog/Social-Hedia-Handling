@@ -64,6 +64,7 @@ export default defineConfig(() => {
             /^\/__/,
             /^\/\.netlify/,
             /^\/manifest\.webmanifest/,
+            /^\/logo-icon/,
             /^\/api/,
           ],
           runtimeCaching: [

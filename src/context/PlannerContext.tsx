@@ -76,7 +76,11 @@ import {
 } from '../types/planner';
 import { isBootstrapAdminEmail, WORKSPACE_ID } from '../utils/authConfig';
 import { getTodayISO } from '../utils/dateUtils';
-import { generatePwaIconsFromFile } from '../utils/logoIconGenerator';
+import {
+  compressImageToDataUrl,
+  generateInlineLogoDataUrls,
+  generatePwaIconsFromFile,
+} from '../utils/logoIconGenerator';
 import { evaluateDueReminders } from '../utils/reminderEngine';
 import {
   calculatePostCompletionPoints,
@@ -379,6 +383,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
   const legacyPostMetaRef = useRef<
     Map<string, { missingCreatedAt: boolean; missingCreatedBy: boolean }>
   >(new Map());
+  const storageUnavailableRef = useRef(false);
 
   const normalizeTimeHHMM = (raw: unknown, fallback = '10:00'): string => {
     const val = String(raw || '').trim();
@@ -1883,11 +1888,38 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
 
   // Storage Helpers
   const removeStorageFile = async (storagePath: string) => {
-    if (!storagePath) return;
+    if (!storagePath || storageUnavailableRef.current) return;
     try {
       await deleteObject(ref(storage, storagePath));
     } catch {
-      // Ignore missing objects
+      // Ignore missing objects or unprovisioned Storage bucket
+    }
+  };
+
+  const uploadWithFastStorageProbe = async (
+    storageRef: ReturnType<typeof ref>,
+    data: Blob,
+    metadata: { contentType?: string; cacheControl?: string }
+  ): Promise<string> => {
+    if (storageUnavailableRef.current) {
+      throw new Error('Firebase Storage unavailable in current session.');
+    }
+    let timerId: number | undefined;
+    try {
+      await Promise.race([
+        uploadBytes(storageRef, data, metadata),
+        new Promise<never>((_, reject) => {
+          timerId = window.setTimeout(() => {
+            reject(new Error('Firebase Storage timed out.'));
+          }, 2600);
+        }),
+      ]);
+      return await getDownloadURL(storageRef);
+    } catch (err) {
+      storageUnavailableRef.current = true;
+      throw err;
+    } finally {
+      if (timerId !== undefined) window.clearTimeout(timerId);
     }
   };
 
@@ -1906,16 +1938,37 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
 
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 60);
     const storagePath = `creatives/${WORKSPACE_ID}/${target}_${Date.now()}_${safeName}`;
-    const storageRef = ref(storage, storagePath);
-    await uploadBytes(storageRef, file, { contentType: file.type });
-    const url = await getDownloadURL(storageRef);
 
-    return {
-      url,
-      storagePath,
-      fileName: file.name.slice(0, 160),
-      mediaType: isVideo ? 'video' : 'image',
-    };
+    try {
+      const storageRef = ref(storage, storagePath);
+      const url = await uploadWithFastStorageProbe(storageRef, file, {
+        contentType: file.type,
+      });
+
+      return {
+        url,
+        storagePath,
+        fileName: file.name.slice(0, 160),
+        mediaType: isVideo ? 'video' : 'image',
+      };
+    } catch (storageErr) {
+      if (isImage) {
+        console.warn(
+          'Firebase Storage unavailable for creative upload, storing compressed image in Firestore:',
+          storageErr
+        );
+        const compressedDataUrl = await compressImageToDataUrl(file);
+        return {
+          url: compressedDataUrl,
+          storagePath: '',
+          fileName: file.name.slice(0, 160),
+          mediaType: 'image',
+        };
+      }
+      throw new Error(
+        'Video uploads require Firebase Storage to be enabled in Firebase Console. You can upload PNG, JPG, or WebP images directly right now.'
+      );
+    }
   };
 
   const maybeCelebrateCompletion = useCallback(
@@ -2566,91 +2619,118 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     if (!file.type.startsWith('image/')) {
       throw new Error('Please choose a valid image file (PNG, JPG, WebP, or SVG).');
     }
-    if (file.size > 2 * 1024 * 1024) {
-      throw new Error('Logo image must be under 2 MB.');
+    if (file.size > 5 * 1024 * 1024) {
+      throw new Error('Logo image must be under 5 MB.');
     }
 
     const version = Math.floor(Date.now());
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 60);
     const storagePath = `logos/${WORKSPACE_ID}/logo_${version}_${safeName}`;
-    const storageRef = ref(storage, storagePath);
-
-    await uploadBytes(storageRef, file, {
-      contentType: file.type,
-      cacheControl: 'public, max-age=31536000',
-    });
-    const downloadUrl = await getDownloadURL(storageRef);
-
-    let logo192Url = downloadUrl;
-    let logo512Url = downloadUrl;
-    let logoMaskable512Url = downloadUrl;
-    let logo192StoragePath = '';
-    let logo512StoragePath = '';
-    let logoMaskable512StoragePath = '';
 
     try {
-      const icons = await generatePwaIconsFromFile(file, logoShape);
-      const path192 = `logos/${WORKSPACE_ID}/pwa_192_${version}.png`;
-      const path512 = `logos/${WORKSPACE_ID}/pwa_512_${version}.png`;
-      const pathMaskable = `logos/${WORKSPACE_ID}/pwa_maskable_512_${version}.png`;
+      const storageRef = ref(storage, storagePath);
+      const downloadUrl = await uploadWithFastStorageProbe(storageRef, file, {
+        contentType: file.type,
+        cacheControl: 'public, max-age=31536000',
+      });
 
-      const ref192 = ref(storage, path192);
-      const ref512 = ref(storage, path512);
-      const refMaskable = ref(storage, pathMaskable);
+      let logo192Url = downloadUrl;
+      let logo512Url = downloadUrl;
+      let logoMaskable512Url = downloadUrl;
+      let logo192StoragePath = '';
+      let logo512StoragePath = '';
+      let logoMaskable512StoragePath = '';
 
-      await Promise.all([
-        uploadBytes(ref192, icons.png192, {
-          contentType: 'image/png',
-          cacheControl: 'public, max-age=31536000',
-        }),
-        uploadBytes(ref512, icons.png512, {
-          contentType: 'image/png',
-          cacheControl: 'public, max-age=31536000',
-        }),
-        uploadBytes(refMaskable, icons.maskable512, {
-          contentType: 'image/png',
-          cacheControl: 'public, max-age=31536000',
-        }),
-      ]);
+      try {
+        const icons = await generatePwaIconsFromFile(file, logoShape);
+        const path192 = `logos/${WORKSPACE_ID}/pwa_192_${version}.png`;
+        const path512 = `logos/${WORKSPACE_ID}/pwa_512_${version}.png`;
+        const pathMaskable = `logos/${WORKSPACE_ID}/pwa_maskable_512_${version}.png`;
 
-      [logo192Url, logo512Url, logoMaskable512Url] = await Promise.all([
-        getDownloadURL(ref192),
-        getDownloadURL(ref512),
-        getDownloadURL(refMaskable),
-      ]);
-      logo192StoragePath = path192;
-      logo512StoragePath = path512;
-      logoMaskable512StoragePath = pathMaskable;
-    } catch (err) {
-      console.warn('Fallback to original logo URL for PWA icon sizes:', err);
+        const ref192 = ref(storage, path192);
+        const ref512 = ref(storage, path512);
+        const refMaskable = ref(storage, pathMaskable);
+
+        await Promise.all([
+          uploadBytes(ref192, icons.png192, {
+            contentType: 'image/png',
+            cacheControl: 'public, max-age=31536000',
+          }),
+          uploadBytes(ref512, icons.png512, {
+            contentType: 'image/png',
+            cacheControl: 'public, max-age=31536000',
+          }),
+          uploadBytes(refMaskable, icons.maskable512, {
+            contentType: 'image/png',
+            cacheControl: 'public, max-age=31536000',
+          }),
+        ]);
+
+        [logo192Url, logo512Url, logoMaskable512Url] = await Promise.all([
+          getDownloadURL(ref192),
+          getDownloadURL(ref512),
+          getDownloadURL(refMaskable),
+        ]);
+        logo192StoragePath = path192;
+        logo512StoragePath = path512;
+        logoMaskable512StoragePath = pathMaskable;
+      } catch (err) {
+        console.warn('Fallback to original logo URL for PWA icon sizes:', err);
+      }
+
+      const oldPaths = [
+        settings.logoStoragePath,
+        settings.logo192StoragePath,
+        settings.logo512StoragePath,
+        settings.logoMaskable512StoragePath,
+      ].filter(
+        (p) =>
+          Boolean(p) &&
+          p !== storagePath &&
+          p !== logo192StoragePath &&
+          p !== logo512StoragePath &&
+          p !== logoMaskable512StoragePath
+      );
+      void Promise.all(oldPaths.map((p) => removeStorageFile(p)));
+
+      return {
+        logoUrl: downloadUrl,
+        logoStoragePath: storagePath,
+        logo192Url,
+        logo512Url,
+        logoMaskable512Url,
+        logo192StoragePath,
+        logo512StoragePath,
+        logoMaskable512StoragePath,
+        logoVersion: version,
+      };
+    } catch (storageErr) {
+      console.warn(
+        'Firebase Storage unavailable for logo upload, generating Firestore-safe inline icons:',
+        storageErr
+      );
+      const inlineIcons = await generateInlineLogoDataUrls(file, logoShape);
+
+      const oldPaths = [
+        settings.logoStoragePath,
+        settings.logo192StoragePath,
+        settings.logo512StoragePath,
+        settings.logoMaskable512StoragePath,
+      ].filter(Boolean);
+      void Promise.all(oldPaths.map((p) => removeStorageFile(p)));
+
+      return {
+        logoUrl: inlineIcons.logoUrl,
+        logoStoragePath: '',
+        logo192Url: inlineIcons.logo192Url,
+        logo512Url: inlineIcons.logo512Url,
+        logoMaskable512Url: inlineIcons.logoMaskable512Url,
+        logo192StoragePath: '',
+        logo512StoragePath: '',
+        logoMaskable512StoragePath: '',
+        logoVersion: version,
+      };
     }
-
-    const oldPaths = [
-      settings.logoStoragePath,
-      settings.logo192StoragePath,
-      settings.logo512StoragePath,
-      settings.logoMaskable512StoragePath,
-    ].filter(
-      (p) =>
-        Boolean(p) &&
-        p !== storagePath &&
-        p !== logo192StoragePath &&
-        p !== logo512StoragePath &&
-        p !== logoMaskable512StoragePath
-    );
-    await Promise.all(oldPaths.map((p) => removeStorageFile(p)));
-
-    return {
-      logoUrl: downloadUrl,
-      logoStoragePath: storagePath,
-      logo192Url,
-      logo512Url,
-      logoMaskable512Url,
-      logo192StoragePath,
-      logo512StoragePath,
-      logoMaskable512StoragePath,
-      logoVersion: version,
-    };
   };
 
   const removeAcademyLogo = async () => {
@@ -2661,7 +2741,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       settings.logo512StoragePath,
       settings.logoMaskable512StoragePath,
     ].filter(Boolean);
-    await Promise.all(oldPaths.map((p) => removeStorageFile(p)));
+    void Promise.all(oldPaths.map((p) => removeStorageFile(p)));
     await saveWorkspaceSettings({
       logoUrl: '',
       logoStoragePath: '',

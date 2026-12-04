@@ -10,6 +10,12 @@
   force = true
 
 [[redirects]]
+  from = "/logo-icon"
+  to = "/.netlify/functions/logo"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/__/auth/*"
   to = "https://gen-lang-client-0907425737.firebaseapp.com/__/auth/:splat"
   status = 200

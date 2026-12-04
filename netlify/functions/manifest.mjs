@@ -29,6 +29,31 @@ function appendVersionQuery(url, version) {
   return `${url}${sep}v=${encodeURIComponent(String(version))}`;
 }
 
+function resolveManifestIcon(rawUrl, sizeKey, version, staticPath) {
+  const encodedVersion = encodeURIComponent(String(version));
+  if (!rawUrl) {
+    return {
+      src: `${staticPath}?v=${encodedVersion}`,
+      type: 'image/png',
+    };
+  }
+  if (rawUrl.startsWith('data:')) {
+    const type = rawUrl.startsWith('data:image/webp')
+      ? 'image/webp'
+      : rawUrl.startsWith('data:image/jpeg')
+      ? 'image/jpeg'
+      : 'image/png';
+    return {
+      src: `/logo-icon?size=${sizeKey}&v=${encodedVersion}`,
+      type,
+    };
+  }
+  return {
+    src: appendVersionQuery(rawUrl, version),
+    type: 'image/png',
+  };
+}
+
 export default async function handler() {
   let academyName = 'Al Miftah Academy';
   let tagline =
@@ -72,15 +97,14 @@ export default async function handler() {
     academyName.length <= 12 ? academyName : academyName.split(/\s+/).slice(0, 2).join(' ').slice(0, 12);
   const themeColor = PALETTE_THEME_COLORS[themePalette] || '#0B132B';
 
-  const icon192 = logo192Url
-    ? appendVersionQuery(logo192Url, logoVersion)
-    : `/pwa-192x192.png?v=${logoVersion}`;
-  const icon512 = logo512Url
-    ? appendVersionQuery(logo512Url, logoVersion)
-    : `/pwa-512x512.png?v=${logoVersion}`;
-  const iconMaskable = logoMaskable512Url
-    ? appendVersionQuery(logoMaskable512Url, logoVersion)
-    : `/pwa-maskable-512x512.png?v=${logoVersion}`;
+  const icon192 = resolveManifestIcon(logo192Url, '192', logoVersion, '/pwa-192x192.png');
+  const icon512 = resolveManifestIcon(logo512Url, '512', logoVersion, '/pwa-512x512.png');
+  const iconMaskable = resolveManifestIcon(
+    logoMaskable512Url,
+    'maskable512',
+    logoVersion,
+    '/pwa-maskable-512x512.png'
+  );
 
   const manifest = {
     id: '/',
@@ -95,21 +119,21 @@ export default async function handler() {
     scope: '/',
     icons: [
       {
-        src: icon192,
+        src: icon192.src,
         sizes: '192x192',
-        type: 'image/png',
+        type: icon192.type,
         purpose: 'any',
       },
       {
-        src: icon512,
+        src: icon512.src,
         sizes: '512x512',
-        type: 'image/png',
+        type: icon512.type,
         purpose: 'any',
       },
       {
-        src: iconMaskable,
+        src: iconMaskable.src,
         sizes: '512x512',
-        type: 'image/png',
+        type: iconMaskable.type,
         purpose: 'maskable',
       },
     ],
