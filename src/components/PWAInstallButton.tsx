@@ -56,14 +56,8 @@ export function PWAInstallButton({
     setGuideOpen(true);
   };
 
-  // In compact header/login bar, hide if already installed in standalone mode
+  // In compact header/login bar, hide only when already running in installed standalone mode
   if (variant === 'compact' && isInstalled) {
-    return null;
-  }
-
-  // Only show compact button when native install is ready or user is on mobile (iOS/Android)
-  // or allow desktop/all browsers via Settings card
-  if (variant === 'compact' && !canInstallNative && !isIOS && !isAndroid) {
     return null;
   }
 
@@ -150,7 +144,7 @@ export function PWAInstallButton({
                       </p>
                     </div>
                   </div>
-                ) : (
+                ) : isAndroid ? (
                   <div className="space-y-2.5">
                     <p className="text-slate-600 leading-relaxed">
                       If Chrome did not open the automatic install prompt, you can install directly
@@ -187,6 +181,32 @@ export function PWAInstallButton({
                       <p className="leading-relaxed">
                         Confirm <span className="font-semibold text-slate-900">Install</span> to add
                         the app icon to your Android launcher.
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    <p className="text-slate-600 leading-relaxed">
+                      Install this planner on your computer or phone in standalone app mode:
+                    </p>
+                    <div className="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                      <span className="w-6 h-6 rounded-full bg-emerald-700 text-white font-mono font-bold text-[11px] flex items-center justify-center shrink-0">
+                        1
+                      </span>
+                      <p className="leading-relaxed">
+                        Open the live site URL directly in{' '}
+                        <span className="font-semibold text-slate-900">Chrome or Edge</span> (browsers
+                        block one-click install inside embedded preview frames).
+                      </p>
+                    </div>
+                    <div className="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                      <span className="w-6 h-6 rounded-full bg-emerald-700 text-white font-mono font-bold text-[11px] flex items-center justify-center shrink-0">
+                        2
+                      </span>
+                      <p className="leading-relaxed">
+                        Click the <span className="font-semibold text-slate-900">Install</span> icon
+                        in the right side of the address bar, or open browser{' '}
+                        <span className="font-semibold text-slate-900">Menu → Cast, save, and share → Install page as app</span>.
                       </p>
                     </div>
                   </div>

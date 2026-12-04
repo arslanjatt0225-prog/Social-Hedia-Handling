@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { usePlanner } from '../context/PlannerContext';
 import { ThemePalette } from '../types/planner';
 import { appendVersionParam } from '../utils/logoIconGenerator';
@@ -44,6 +44,7 @@ function upsertMetaTag(name: string, content: string) {
 
 export function DynamicPWAHead() {
   const { user, account, isAdmin, settings, publicBranding } = usePlanner();
+  const initialVersionRef = useRef<number | null>(null);
 
   const isAuthorizedMember = Boolean(
     user && user.emailVerified && account && (isAdmin || account.approvalStatus === 'approved')
@@ -81,7 +82,12 @@ export function DynamicPWAHead() {
     upsertLinkTag('icon', iconHref, '192x192', iconType);
     upsertLinkTag('shortcut icon', iconHref);
     upsertLinkTag('apple-touch-icon', appleTouchHref, '180x180');
-    upsertLinkTag('manifest', `/manifest.webmanifest?v=${encodeURIComponent(String(version))}`);
+
+    if (initialVersionRef.current === null) {
+      initialVersionRef.current = version;
+    } else if (initialVersionRef.current !== version) {
+      upsertLinkTag('manifest', `/manifest.webmanifest?v=${encodeURIComponent(String(version))}`);
+    }
   }, [activeName, activePalette, activeLogo192, activeLogoVersion]);
 
   return null;
