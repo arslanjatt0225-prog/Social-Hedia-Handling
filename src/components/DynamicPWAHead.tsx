@@ -60,7 +60,9 @@ export function DynamicPWAHead() {
     : publicBranding.logoVersion;
 
   useEffect(() => {
-    const themeColor = PALETTE_THEME_HEX[activePalette] ?? '#047857';
+    const themeColor = isAuthorizedMember
+      ? PALETTE_THEME_HEX[activePalette] ?? '#047857'
+      : '#0B132B';
     const version = activeLogoVersion || 1;
 
     document.title = `${activeName} - Social Media Content Planner`;

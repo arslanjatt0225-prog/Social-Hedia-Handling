@@ -84,9 +84,9 @@ export function StatusDropdown({
   }
 
   return (
-    <div className="relative inline-flex items-center">
+    <div className="relative inline-flex items-center max-w-full min-w-0">
       <span
-        className={`pointer-events-none absolute left-2 flex items-center ${style.textClass}`}
+        className={`pointer-events-none absolute left-2.5 sm:left-2 flex items-center ${style.textClass}`}
         aria-hidden="true"
       >
         <StatusIcon status={value} className="w-3.5 h-3.5" />
@@ -95,10 +95,10 @@ export function StatusDropdown({
         value={value}
         aria-label={ariaLabel}
         onChange={(e) => onChange(e.target.value as WorkflowStatus)}
-        className={`appearance-none rounded-lg border font-semibold transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 ${
+        className={`w-full max-w-full truncate appearance-none rounded-xl sm:rounded-lg border font-semibold transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 ${
           compact
-            ? 'pl-7 pr-6 py-1 text-[11px] min-h-[32px]'
-            : 'pl-8 pr-7 py-1.5 text-xs min-h-[36px]'
+            ? 'pl-7 pr-6 py-1 text-[11px] min-h-[38px] sm:min-h-[32px]'
+            : 'pl-8 pr-7 py-1.5 text-xs min-h-[42px] sm:min-h-[36px]'
         } ${style.surfaceClass} ${style.borderClass} ${style.textClass}`}
       >
         {WORKFLOW_STATUS_ORDER.map((st) => (
@@ -108,7 +108,7 @@ export function StatusDropdown({
         ))}
       </select>
       <ChevronDown
-        className={`pointer-events-none absolute right-1.5 w-3.5 h-3.5 ${style.textClass}`}
+        className={`pointer-events-none absolute right-2 sm:right-1.5 w-3.5 h-3.5 ${style.textClass}`}
         aria-hidden="true"
       />
     </div>

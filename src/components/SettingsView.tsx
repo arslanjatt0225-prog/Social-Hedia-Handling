@@ -257,7 +257,7 @@ export function SettingsView({ activeTab, onChangeTab }: SettingsViewProps) {
       <div
         role="tablist"
         aria-label="Settings sections"
-        className="flex flex-wrap gap-1.5 p-1 bg-white border border-slate-200 rounded-xl shadow-xs"
+        className="flex overflow-x-auto no-scrollbar gap-1.5 p-1.5 sm:p-1 bg-white border border-slate-200 rounded-2xl sm:rounded-xl shadow-xs snap-x"
       >
         {TABS.map((tab) => {
           const Icon = tab.icon;
@@ -269,7 +269,7 @@ export function SettingsView({ activeTab, onChangeTab }: SettingsViewProps) {
               role="tab"
               aria-selected={isActive}
               onClick={() => onChangeTab(tab.id)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all h-9 whitespace-nowrap ${
+              className={`snap-start inline-flex items-center gap-1.5 px-3.5 py-2 sm:py-1.5 text-xs sm:text-sm font-medium rounded-xl sm:rounded-lg transition-all h-10 sm:h-9 whitespace-nowrap shrink-0 ${
                 isActive
                   ? palette.sidebarActiveBg
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
@@ -289,7 +289,7 @@ export function SettingsView({ activeTab, onChangeTab }: SettingsViewProps) {
 
           <form
             onSubmit={handleSaveBranding}
-            className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-xs space-y-5"
+            className="bg-white border border-slate-200 rounded-2xl sm:rounded-xl p-4 sm:p-5 shadow-xs space-y-5"
           >
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
               <div className="lg:col-span-5 space-y-3">
@@ -447,7 +447,7 @@ export function SettingsView({ activeTab, onChangeTab }: SettingsViewProps) {
             <button
               type="submit"
               disabled={savingBranding || !academyName.trim()}
-              className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg h-9 disabled:opacity-50 ${palette.primaryBtn}`}
+              className={`w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl sm:rounded-lg h-11 sm:h-9 disabled:opacity-50 ${palette.primaryBtn}`}
             >
               {savingBranding ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -465,7 +465,7 @@ export function SettingsView({ activeTab, onChangeTab }: SettingsViewProps) {
       {activeTab === 'reminders' && (
         <form
           onSubmit={handleSaveReminders}
-          className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-xs space-y-4"
+          className="bg-white border border-slate-200 rounded-2xl sm:rounded-xl p-4 sm:p-5 shadow-xs space-y-4"
         >
           <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
             <div>
@@ -577,7 +577,7 @@ export function SettingsView({ activeTab, onChangeTab }: SettingsViewProps) {
             <button
               type="submit"
               disabled={savingReminders}
-              className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg h-9 disabled:opacity-50 ${palette.primaryBtn}`}
+              className={`w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl sm:rounded-lg h-11 sm:h-9 disabled:opacity-50 ${palette.primaryBtn}`}
             >
               {savingReminders ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -597,7 +597,7 @@ export function SettingsView({ activeTab, onChangeTab }: SettingsViewProps) {
       {activeTab === 'theme' && (
         <form
           onSubmit={handleSaveThemeAndRewards}
-          className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-xs space-y-5"
+          className="bg-white border border-slate-200 rounded-2xl sm:rounded-xl p-4 sm:p-5 shadow-xs space-y-5"
         >
           <div>
             <h3 className="font-display text-sm sm:text-base font-semibold text-slate-900 mb-2.5">
@@ -744,7 +744,7 @@ export function SettingsView({ activeTab, onChangeTab }: SettingsViewProps) {
             <button
               type="submit"
               disabled={savingTheme}
-              className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg h-9 disabled:opacity-50 ${palette.primaryBtn}`}
+              className={`w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl sm:rounded-lg h-11 sm:h-9 disabled:opacity-50 ${palette.primaryBtn}`}
             >
               {savingTheme ? (
                 <Loader2 className="w-4 h-4 animate-spin" />

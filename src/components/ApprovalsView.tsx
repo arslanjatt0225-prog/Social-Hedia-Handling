@@ -70,7 +70,7 @@ export function ApprovalsView() {
           </p>
         </div>
 
-        <div className="inline-flex items-center p-0.5 bg-white border border-slate-200 rounded-xl shadow-xs self-start">
+        <div className="flex items-center p-1 bg-white border border-slate-200 rounded-2xl sm:rounded-xl shadow-xs w-full sm:w-auto overflow-x-auto no-scrollbar gap-1">
           {(
             [
               { id: 'pending', label: `Pending (${counts.pending})` },
@@ -83,7 +83,7 @@ export function ApprovalsView() {
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+              className={`flex-1 sm:flex-none px-3 py-2 sm:py-1.5 rounded-xl sm:rounded-lg text-xs font-semibold transition-colors whitespace-nowrap min-h-[38px] sm:min-h-0 ${
                 tab === item.id
                   ? 'bg-slate-900 text-white'
                   : 'text-slate-600 hover:text-slate-900'
@@ -114,7 +114,7 @@ export function ApprovalsView() {
             return (
               <div
                 key={member.uid}
-                className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-3"
+                className="bg-white border border-slate-200 rounded-2xl sm:rounded-xl p-4 shadow-xs space-y-3"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="min-w-0">
@@ -244,34 +244,34 @@ export function ApprovalsView() {
 
                 {/* Granular Permission Controls for Approved Non-Admin Members */}
                 {member.approvalStatus === 'approved' && member.role !== 'admin' && !isBootAdmin && (
-                  <div className="pt-2.5 border-t border-slate-100 flex flex-wrap items-center gap-3 text-xs">
+                  <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 sm:gap-3 text-xs">
                     <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">
                       Permissions:
                     </span>
-                    <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                    <label className="inline-flex items-center gap-2 cursor-pointer select-none min-h-[40px] sm:min-h-0 px-3 py-1.5 sm:p-0 rounded-xl sm:rounded-none bg-slate-50 sm:bg-transparent border border-slate-200/80 sm:border-0">
                       <input
                         type="checkbox"
                         checked={member.permissions.canCreateEditPosts}
                         onChange={() => togglePermission(member, 'canCreateEditPosts')}
-                        className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-600"
+                        className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-600"
                       />
                       <span className="text-slate-700 font-medium">Create &amp; Edit Posts/Stories</span>
                     </label>
-                    <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                    <label className="inline-flex items-center gap-2 cursor-pointer select-none min-h-[40px] sm:min-h-0 px-3 py-1.5 sm:p-0 rounded-xl sm:rounded-none bg-slate-50 sm:bg-transparent border border-slate-200/80 sm:border-0">
                       <input
                         type="checkbox"
                         checked={member.permissions.canDeletePosts}
                         onChange={() => togglePermission(member, 'canDeletePosts')}
-                        className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-600"
+                        className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-600"
                       />
                       <span className="text-slate-700 font-medium">Delete Posts</span>
                     </label>
-                    <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                    <label className="inline-flex items-center gap-2 cursor-pointer select-none min-h-[40px] sm:min-h-0 px-3 py-1.5 sm:p-0 rounded-xl sm:rounded-none bg-slate-50 sm:bg-transparent border border-slate-200/80 sm:border-0">
                       <input
                         type="checkbox"
                         checked={member.permissions.canManageSettings}
                         onChange={() => togglePermission(member, 'canManageSettings')}
-                        className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-600"
+                        className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-600"
                       />
                       <span className="text-slate-700 font-medium">Manage Settings &amp; Campuses</span>
                     </label>

@@ -162,7 +162,7 @@ export function TaxonomyManagerView() {
   return (
     <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
       {/* Topics / Post Categories Manager */}
-      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+      <section className="bg-white border border-slate-200 rounded-2xl sm:rounded-xl overflow-hidden shadow-xs">
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <Tag className={`w-4.5 h-4.5 ${palette.accentText}`} aria-hidden="true" />
@@ -203,7 +203,7 @@ export function TaxonomyManagerView() {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-0.5">
               <span className="text-xs text-slate-500 mr-1">Color:</span>
               {ITEM_COLORS.map((c) => (
                 <button
@@ -211,17 +211,21 @@ export function TaxonomyManagerView() {
                   type="button"
                   onClick={() => setNewTopicColor(c)}
                   aria-label={`Select ${c} color`}
-                  className={`w-6 h-6 rounded-full ${ITEM_COLOR_CLASSES[c].dot} transition-transform ${
-                    newTopicColor === c ? 'ring-2 ring-offset-2 ring-slate-900 scale-110' : 'opacity-70 hover:opacity-100'
-                  }`}
-                />
+                  className="inline-flex items-center justify-center w-8 h-8 rounded-full"
+                >
+                  <span
+                    className={`w-5 h-5 rounded-full ${ITEM_COLOR_CLASSES[c].dot} transition-transform ${
+                      newTopicColor === c ? 'ring-2 ring-offset-2 ring-slate-900 scale-110' : 'opacity-75'
+                    }`}
+                  />
+                </button>
               ))}
             </div>
 
             <button
               type="submit"
               disabled={topicSubmitting || !newTopicName.trim()}
-              className={`inline-flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-lg transition-all min-h-[40px] whitespace-nowrap disabled:opacity-50 ${palette.primaryBtn}`}
+              className={`w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-xl sm:rounded-lg transition-all min-h-[44px] sm:min-h-[40px] whitespace-nowrap disabled:opacity-50 ${palette.primaryBtn}`}
             >
               {topicSubmitting ? (
                 <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
@@ -351,7 +355,7 @@ export function TaxonomyManagerView() {
       </section>
 
       {/* Campuses Manager */}
-      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+      <section className="bg-white border border-slate-200 rounded-2xl sm:rounded-xl overflow-hidden shadow-xs">
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <Building2 className={`w-4.5 h-4.5 ${palette.accentText}`} aria-hidden="true" />
@@ -401,7 +405,7 @@ export function TaxonomyManagerView() {
           />
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-0.5">
               <span className="text-xs text-slate-500 mr-1">Color:</span>
               {ITEM_COLORS.map((c) => (
                 <button
@@ -409,17 +413,21 @@ export function TaxonomyManagerView() {
                   type="button"
                   onClick={() => setNewCampusColor(c)}
                   aria-label={`Select ${c} color`}
-                  className={`w-6 h-6 rounded-full ${ITEM_COLOR_CLASSES[c].dot} transition-transform ${
-                    newCampusColor === c ? 'ring-2 ring-offset-2 ring-slate-900 scale-110' : 'opacity-70 hover:opacity-100'
-                  }`}
-                />
+                  className="inline-flex items-center justify-center w-8 h-8 rounded-full"
+                >
+                  <span
+                    className={`w-5 h-5 rounded-full ${ITEM_COLOR_CLASSES[c].dot} transition-transform ${
+                      newCampusColor === c ? 'ring-2 ring-offset-2 ring-slate-900 scale-110' : 'opacity-75'
+                    }`}
+                  />
+                </button>
               ))}
             </div>
 
             <button
               type="submit"
               disabled={campusSubmitting || !newCampusName.trim()}
-              className={`inline-flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-lg transition-all min-h-[40px] whitespace-nowrap disabled:opacity-50 ${palette.primaryBtn}`}
+              className={`w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-xl sm:rounded-lg transition-all min-h-[44px] sm:min-h-[40px] whitespace-nowrap disabled:opacity-50 ${palette.primaryBtn}`}
             >
               {campusSubmitting ? (
                 <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />

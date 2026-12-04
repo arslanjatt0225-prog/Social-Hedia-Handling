@@ -89,9 +89,9 @@ export function RemindersView({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5 sm:space-y-4">
       {/* Top Status & Controls Card */}
-      <section className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-xs space-y-3.5">
+      <section className="bg-white border border-slate-200 rounded-2xl sm:rounded-xl p-4 sm:p-5 shadow-xs space-y-3.5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex items-start gap-3">
             <span
@@ -119,12 +119,12 @@ export function RemindersView({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
             {notificationPermission !== 'granted' && notificationPermission !== 'unsupported' && (
               <button
                 type="button"
                 onClick={() => void requestNotificationPermission()}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-semibold"
+                className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl sm:rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-semibold min-h-[42px] sm:min-h-0"
               >
                 <Bell className="w-3.5 h-3.5" />
                 <span>Enable Browser Alerts</span>
@@ -135,7 +135,7 @@ export function RemindersView({
               type="button"
               onClick={() => void handleCheckNow()}
               disabled={checking}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl sm:rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold min-h-[42px] sm:min-h-0"
             >
               <Clock className="w-3.5 h-3.5" />
               <span>{checking ? 'Checking...' : 'Check Now'}</span>
@@ -144,7 +144,7 @@ export function RemindersView({
             <button
               type="button"
               onClick={() => void sendTestReminder()}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold ${palette.primaryBtn}`}
+              className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl sm:rounded-lg text-xs font-semibold min-h-[42px] sm:min-h-0 ${palette.primaryBtn}`}
             >
               <Send className="w-3.5 h-3.5" />
               <span>Test Alert</span>
@@ -154,7 +154,7 @@ export function RemindersView({
               <button
                 type="button"
                 onClick={onOpenReminderSettings}
-                className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold"
+                className="col-span-2 sm:col-span-1 px-3 py-2 rounded-xl sm:rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold min-h-[42px] sm:min-h-0"
               >
                 Rules
               </button>
@@ -178,7 +178,7 @@ export function RemindersView({
       </section>
 
       {/* Today's Active Reminder Queue */}
-      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+      <section className="bg-white border border-slate-200 rounded-2xl sm:rounded-xl overflow-hidden shadow-xs">
         <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
           <div>
             <h3 className="font-display text-sm sm:text-base font-semibold text-slate-900">
@@ -252,7 +252,7 @@ export function RemindersView({
                       <button
                         type="button"
                         onClick={() => void updatePost(post.id, { postStatus: WorkflowStatus.Ready })}
-                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1"
+                        className="flex-1 sm:flex-none px-3.5 py-2 rounded-xl sm:rounded-lg bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 min-h-[42px] sm:min-h-0"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         <span>Mark Ready</span>
@@ -260,7 +260,7 @@ export function RemindersView({
                       <button
                         type="button"
                         onClick={() => onEditPost(post)}
-                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium inline-flex items-center gap-1"
+                        className="flex-1 sm:flex-none px-3 py-2 rounded-xl sm:rounded-lg border border-slate-200 hover:bg-slate-50 active:scale-[0.98] text-slate-700 text-xs font-medium inline-flex items-center justify-center gap-1.5 min-h-[42px] sm:min-h-0"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                         <span>Reschedule</span>
@@ -275,7 +275,7 @@ export function RemindersView({
       </section>
 
       {/* Reminder History */}
-      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+      <section className="bg-white border border-slate-200 rounded-2xl sm:rounded-xl overflow-hidden shadow-xs">
         <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
           <div>
             <h3 className="font-display text-sm sm:text-base font-semibold text-slate-900">

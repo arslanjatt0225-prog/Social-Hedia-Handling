@@ -174,11 +174,11 @@ export function DashboardView({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5 sm:space-y-4">
       {/* Compact Header & Period Filter */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
         <div>
-          <h2 className="font-display text-lg sm:text-xl font-bold text-slate-900">
+          <h2 className="font-display text-base sm:text-xl font-bold text-slate-900">
             Monthly Content Overview
           </h2>
           <p className="text-xs text-slate-500">
@@ -187,12 +187,12 @@ export function DashboardView({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
           <select
             aria-label="Dashboard month filter"
             value={selectedScope}
             onChange={(e) => setSelectedScope(e.target.value)}
-            className="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm font-medium text-slate-800 h-9 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 shadow-xs"
+            className="min-w-0 w-full sm:w-auto bg-white border border-slate-200 rounded-xl sm:rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-800 h-10 sm:h-9 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 shadow-xs"
           >
             <option value="all">All Months ({posts.length})</option>
             {availableMonths.map((mk) => (
@@ -207,7 +207,7 @@ export function DashboardView({
             onClick={() =>
               onOpenPlannerForMonth(selectedScope === 'all' ? currentMonthKey : selectedScope)
             }
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-all h-9 whitespace-nowrap ${palette.primaryBtn}`}
+            className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-xl sm:rounded-lg active:scale-[0.98] transition-all h-10 sm:h-9 whitespace-nowrap ${palette.primaryBtn}`}
           >
             <CalendarDays className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Open Schedule</span>
@@ -217,7 +217,7 @@ export function DashboardView({
 
       {/* Admin Pending Approvals Alert */}
       {isAdmin && pendingUsersCount > 0 && (
-        <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="rounded-2xl sm:rounded-xl bg-amber-50 border border-amber-200 px-3.5 sm:px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 text-xs sm:text-sm text-amber-950 font-medium">
             <UserCheck className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
             <span>
@@ -228,7 +228,7 @@ export function DashboardView({
           <button
             type="button"
             onClick={onOpenApprovals}
-            className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition-colors"
+            className="w-full sm:w-auto px-3.5 py-2 rounded-xl sm:rounded-lg bg-amber-600 hover:bg-amber-700 active:scale-[0.98] text-white text-xs font-semibold transition-all min-h-[40px] sm:min-h-0"
           >
             Review Requests
           </button>
@@ -236,20 +236,20 @@ export function DashboardView({
       )}
 
       {/* 4 Compact Gradient KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
         <motion.div
           whileHover={{ y: -2 }}
           transition={{ duration: 0.14 }}
-          className="rounded-xl bg-gradient-to-br from-sky-600 to-indigo-700 text-white p-3.5 sm:p-4 shadow-sm"
+          className="rounded-2xl sm:rounded-xl bg-gradient-to-br from-sky-600 to-indigo-700 text-white p-3.5 sm:p-4 shadow-sm"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-sky-100">Ready / Scheduled</span>
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-semibold text-sky-100 truncate">Ready / Sched.</span>
             <CalendarClock className="w-4 h-4 text-white/85 shrink-0" aria-hidden="true" />
           </div>
-          <div className="mt-2 font-display text-xl sm:text-2xl font-bold tabular-nums">
+          <div className="mt-1.5 sm:mt-2 font-display text-2xl font-bold tabular-nums">
             {metrics.readyCount}
           </div>
-          <p className="text-[11px] text-sky-100/90 mt-0.5">
+          <p className="text-[11px] text-sky-100/90 mt-0.5 truncate">
             {metrics.storiesReadyCount}/{metrics.total} Stories ready
           </p>
         </motion.div>
@@ -257,63 +257,63 @@ export function DashboardView({
         <motion.div
           whileHover={{ y: -2 }}
           transition={{ duration: 0.14 }}
-          className="rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white p-3.5 sm:p-4 shadow-sm"
+          className="rounded-2xl sm:rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white p-3.5 sm:p-4 shadow-sm"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-amber-100">In Process / Idea</span>
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-semibold text-amber-100 truncate">In Process</span>
             <Clock className="w-4 h-4 text-white/85 shrink-0" aria-hidden="true" />
           </div>
-          <div className="mt-2 font-display text-xl sm:text-2xl font-bold tabular-nums">
+          <div className="mt-1.5 sm:mt-2 font-display text-2xl font-bold tabular-nums">
             {metrics.inProcessCount}
           </div>
-          <p className="text-[11px] text-amber-100/90 mt-0.5">Currently in preparation</p>
+          <p className="text-[11px] text-amber-100/90 mt-0.5 truncate">In preparation</p>
         </motion.div>
 
         <motion.div
           whileHover={{ y: -2 }}
           transition={{ duration: 0.14 }}
-          className="rounded-xl bg-gradient-to-br from-rose-500 to-pink-600 text-white p-3.5 sm:p-4 shadow-sm"
+          className="rounded-2xl sm:rounded-xl bg-gradient-to-br from-rose-500 to-pink-600 text-white p-3.5 sm:p-4 shadow-sm"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-rose-100">Not Ready / Resched.</span>
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-semibold text-rose-100 truncate">Needs Action</span>
             <AlertTriangle className="w-4 h-4 text-white/85 shrink-0" aria-hidden="true" />
           </div>
-          <div className="mt-2 font-display text-xl sm:text-2xl font-bold tabular-nums">
+          <div className="mt-1.5 sm:mt-2 font-display text-2xl font-bold tabular-nums">
             {metrics.notReadyCount}
           </div>
-          <p className="text-[11px] text-rose-100/90 mt-0.5">Needs attention or rescheduling</p>
+          <p className="text-[11px] text-rose-100/90 mt-0.5 truncate">Not ready / resched.</p>
         </motion.div>
 
         <motion.div
           whileHover={{ y: -2 }}
           transition={{ duration: 0.14 }}
-          className="rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white p-3.5 sm:p-4 shadow-sm"
+          className="rounded-2xl sm:rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white p-3.5 sm:p-4 shadow-sm"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-emerald-100">Published</span>
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-semibold text-emerald-100 truncate">Published</span>
             <CheckCircle2 className="w-4 h-4 text-white/85 shrink-0" aria-hidden="true" />
           </div>
-          <div className="mt-2 font-display text-xl sm:text-2xl font-bold tabular-nums">
+          <div className="mt-1.5 sm:mt-2 font-display text-2xl font-bold tabular-nums">
             {metrics.publishedCount}
           </div>
-          <p className="text-[11px] text-emerald-100/90 mt-0.5">
+          <p className="text-[11px] text-emerald-100/90 mt-0.5 truncate">
             {metrics.completionPct}% of {metrics.total} planned
           </p>
         </motion.div>
       </div>
 
       {/* Slim Monthly Completion & Readiness Progress Bar */}
-      <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-white border border-slate-200 rounded-2xl sm:rounded-xl px-4 py-3 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+          <span className="w-9 h-9 sm:w-8 sm:h-8 rounded-xl sm:rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
             <Layers className="w-4 h-4" aria-hidden="true" />
           </span>
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-slate-900">
+            <p className="text-xs font-semibold text-slate-900 truncate">
               Monthly Progress · {metrics.publishedCount} Published ·{' '}
-              {metrics.readyCount + metrics.publishedCount}/{metrics.total} Posts Ready
+              {metrics.readyCount + metrics.publishedCount}/{metrics.total} Ready
             </p>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-slate-500 truncate">
               {metrics.storiesReadyCount}/{metrics.total} linked Stories ready for publishing
             </p>
           </div>
@@ -332,12 +332,12 @@ export function DashboardView({
       </div>
 
       {/* Today's Scheduled Posts & Stories + Reminder Status Card */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3.5 sm:gap-4 items-start">
         {/* Today's Posts & Story Readiness */}
-        <section className="xl:col-span-8 bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+        <section className="xl:col-span-8 bg-white border border-slate-200 rounded-2xl sm:rounded-xl overflow-hidden shadow-xs">
           <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
-            <div>
-              <h2 className="font-display text-sm sm:text-base font-semibold text-slate-900">
+            <div className="min-w-0">
+              <h2 className="font-display text-sm sm:text-base font-semibold text-slate-900 truncate">
                 Today&apos;s Scheduled Posts &amp; Stories
               </h2>
               <p className="text-xs text-slate-500">
@@ -348,9 +348,9 @@ export function DashboardView({
             <button
               type="button"
               onClick={() => onOpenPlannerForDate(todayISO)}
-              className={`text-xs font-semibold ${palette.accentText} hover:underline inline-flex items-center gap-1`}
+              className={`text-xs font-semibold ${palette.accentText} hover:underline inline-flex items-center gap-1 shrink-0 min-h-[36px] px-1`}
             >
-              <span>Manage Today</span>
+              <span>Manage</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>
@@ -368,7 +368,7 @@ export function DashboardView({
                   type="button"
                   onClick={handleSeedStarter}
                   disabled={seeding}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg ${palette.primaryBtn}`}
+                  className={`inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold rounded-xl sm:rounded-lg min-h-[42px] sm:min-h-0 ${palette.primaryBtn}`}
                 >
                   <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{seeding ? 'Adding Starter Posts...' : 'Load Sample Monthly Plan'}</span>
@@ -397,10 +397,10 @@ export function DashboardView({
                     key={post.id}
                     className="p-3.5 sm:px-4 hover:bg-slate-50/70 transition-colors space-y-2.5"
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-xs font-mono font-semibold text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded">
+                          <span className="text-[11px] font-mono font-semibold text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded">
                             {formatTime12h(post.plannedTime)}
                           </span>
                           <button
@@ -421,7 +421,7 @@ export function DashboardView({
                           type="button"
                           onClick={() => onViewPost(post)}
                           aria-label={`View ${post.title}`}
-                          className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100"
+                          className="w-10 h-10 sm:w-8 sm:h-8 rounded-xl sm:rounded-lg inline-flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 active:scale-95"
                         >
                           <Eye className="w-4 h-4" />
                         </button>
@@ -430,7 +430,7 @@ export function DashboardView({
                             type="button"
                             onClick={() => onEditPost(post)}
                             aria-label={`Edit ${post.title}`}
-                            className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-slate-500 hover:text-emerald-800 hover:bg-emerald-50"
+                            className="w-10 h-10 sm:w-8 sm:h-8 rounded-xl sm:rounded-lg inline-flex items-center justify-center text-slate-500 hover:text-emerald-800 hover:bg-emerald-50 active:scale-95"
                           >
                             <Pencil className="w-4 h-4" />
                           </button>
@@ -440,7 +440,7 @@ export function DashboardView({
 
                     {/* Side-by-side Post & Story readiness */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/80">
+                      <div className="min-w-0 flex items-center justify-between gap-2 px-3 py-2 sm:px-2.5 sm:py-1.5 rounded-xl sm:rounded-lg bg-slate-50 border border-slate-200/80">
                         <div className="flex items-center gap-1.5 text-xs text-slate-700 min-w-0">
                           {post.postCreativeType === 'video' ? (
                             <Film className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
@@ -455,16 +455,18 @@ export function DashboardView({
                             Post {postMediaReady ? '· Creative OK' : '· No media'}
                           </span>
                         </div>
-                        <StatusDropdown
-                          compact
-                          disabled={!canEditPosts}
-                          value={post.postStatus}
-                          ariaLabel={`Post status for ${post.title}`}
-                          onChange={(next) => void updatePost(post.id, { postStatus: next })}
-                        />
+                        <div className="shrink-0 max-w-[140px]">
+                          <StatusDropdown
+                            compact
+                            disabled={!canEditPosts}
+                            value={post.postStatus}
+                            ariaLabel={`Post status for ${post.title}`}
+                            onChange={(next) => void updatePost(post.id, { postStatus: next })}
+                          />
+                        </div>
                       </div>
 
-                      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/80">
+                      <div className="min-w-0 flex items-center justify-between gap-2 px-3 py-2 sm:px-2.5 sm:py-1.5 rounded-xl sm:rounded-lg bg-slate-50 border border-slate-200/80">
                         <div className="flex items-center gap-1.5 text-xs text-slate-700 min-w-0">
                           {post.storyCreativeType === 'video' ? (
                             <Film className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
@@ -476,16 +478,18 @@ export function DashboardView({
                             />
                           )}
                           <span className="font-medium truncate">
-                            Story {storyMediaReady ? '· Uploaded' : '· Pending upload'}
+                            Story {storyMediaReady ? '· Uploaded' : '· Pending'}
                           </span>
                         </div>
-                        <StatusDropdown
-                          compact
-                          disabled={!canEditPosts}
-                          value={post.storyStatus}
-                          ariaLabel={`Story status for ${post.title}`}
-                          onChange={(next) => void updatePost(post.id, { storyStatus: next })}
-                        />
+                        <div className="shrink-0 max-w-[140px]">
+                          <StatusDropdown
+                            compact
+                            disabled={!canEditPosts}
+                            value={post.storyStatus}
+                            ariaLabel={`Story status for ${post.title}`}
+                            onChange={(next) => void updatePost(post.id, { storyStatus: next })}
+                          />
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -496,13 +500,13 @@ export function DashboardView({
         </section>
 
         {/* Right Column: Reminder Status + Upcoming Scheduled Content */}
-        <div className="xl:col-span-4 space-y-4">
+        <div className="xl:col-span-4 space-y-3.5 sm:space-y-4">
           {/* Reminder Status Card */}
-          <section className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-3">
+          <section className="bg-white border border-slate-200 rounded-2xl sm:rounded-xl p-4 shadow-xs space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
                 <span
-                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                  className={`w-9 h-9 sm:w-8 sm:h-8 rounded-xl sm:rounded-lg flex items-center justify-center shrink-0 ${
                     settings.reminderSettings.enabled
                       ? 'bg-amber-100 text-amber-700'
                       : 'bg-slate-100 text-slate-500'
@@ -510,13 +514,13 @@ export function DashboardView({
                 >
                   <BellRing className="w-4 h-4" aria-hidden="true" />
                 </span>
-                <div>
-                  <h3 className="font-display text-sm font-semibold text-slate-900">
+                <div className="min-w-0">
+                  <h3 className="font-display text-sm font-semibold text-slate-900 truncate">
                     2-Hour Reminder Engine
                   </h3>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-slate-500 truncate">
                     {settings.reminderSettings.enabled
-                      ? `Active · Every ${settings.reminderSettings.intervalHours}h (Quiet ${settings.reminderSettings.quietHoursStart}–${settings.reminderSettings.quietHoursEnd})`
+                      ? `Every ${settings.reminderSettings.intervalHours}h · Quiet ${settings.reminderSettings.quietHoursStart}–${settings.reminderSettings.quietHoursEnd}`
                       : 'Paused in Settings'}
                   </p>
                 </div>
@@ -524,13 +528,13 @@ export function DashboardView({
             </div>
 
             <div className="grid grid-cols-2 gap-2 text-center">
-              <div className="p-2 rounded-lg bg-amber-50 border border-amber-200/80">
+              <div className="p-2.5 rounded-xl sm:rounded-lg bg-amber-50 border border-amber-200/80">
                 <div className="font-mono text-base font-bold text-amber-800 tabular-nums">
                   {todayStats.needingReminderCount}
                 </div>
                 <div className="text-[11px] text-amber-800">Today Unready</div>
               </div>
-              <div className="p-2 rounded-lg bg-slate-50 border border-slate-200">
+              <div className="p-2.5 rounded-xl sm:rounded-lg bg-slate-50 border border-slate-200">
                 <div className="font-mono text-base font-bold text-slate-800 tabular-nums">
                   {todayStats.sentTodayCount}
                 </div>
@@ -539,7 +543,7 @@ export function DashboardView({
             </div>
 
             {todayStats.nextSlot && (
-              <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2">
+              <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl sm:rounded-lg px-3 py-2">
                 Next planned-time check at{' '}
                 <strong className="font-mono text-slate-900">
                   {formatTime12h(todayStats.nextSlot)}
@@ -551,7 +555,7 @@ export function DashboardView({
             <button
               type="button"
               onClick={onOpenReminders}
-              className="w-full py-2 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors inline-flex items-center justify-center gap-1.5"
+              className="w-full py-2.5 px-3 rounded-xl sm:rounded-lg bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white text-xs font-semibold transition-all inline-flex items-center justify-center gap-1.5 min-h-[42px] sm:min-h-0"
             >
               <span>Open Reminders &amp; History</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -559,7 +563,7 @@ export function DashboardView({
           </section>
 
           {/* Upcoming Scheduled Content */}
-          <section className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+          <section className="bg-white border border-slate-200 rounded-2xl sm:rounded-xl overflow-hidden shadow-xs">
             <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
               <h3 className="font-display text-sm font-semibold text-slate-900">
                 Upcoming Schedule
@@ -567,7 +571,7 @@ export function DashboardView({
               <button
                 type="button"
                 onClick={() => onOpenPlannerForMonth(currentMonthKey)}
-                className={`text-xs font-semibold ${palette.accentText} hover:underline`}
+                className={`text-xs font-semibold ${palette.accentText} hover:underline min-h-[32px] px-1`}
               >
                 Full List
               </button>
@@ -583,10 +587,12 @@ export function DashboardView({
                     key={post.id}
                     type="button"
                     onClick={() => onViewPost(post)}
-                    className="w-full px-4 py-2.5 text-left hover:bg-slate-50 transition-colors flex items-center justify-between gap-2.5"
+                    className="w-full px-4 py-3 text-left hover:bg-slate-50 active:bg-slate-100/70 transition-colors flex items-center justify-between gap-2.5 min-h-[56px]"
                   >
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-slate-900 truncate">{post.title}</p>
+                      <p className="text-xs sm:text-sm font-semibold text-slate-900 truncate">
+                        {post.title}
+                      </p>
                       <p className="text-[11px] text-slate-500 font-mono tabular-nums mt-0.5">
                         {formatReadableDate(post.plannedDate)} · {formatTime12h(post.plannedTime)}
                       </p>
@@ -601,7 +607,7 @@ export function DashboardView({
       </div>
 
       {/* Bottom Row: Readiness Chart + Compact Campus Breakdown */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3.5 sm:gap-4 items-stretch">
         <div className="xl:col-span-7 flex flex-col">
           <MonthlyProgressChart
             posts={posts}
@@ -610,7 +616,7 @@ export function DashboardView({
           />
         </div>
 
-        <section className="xl:col-span-5 bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-xs flex flex-col">
+        <section className="xl:col-span-5 bg-white border border-slate-200 rounded-2xl sm:rounded-xl p-4 sm:p-5 shadow-xs flex flex-col">
           <div className="flex items-center justify-between gap-2 mb-3">
             <div>
               <h2 className="font-display text-sm sm:text-base font-semibold text-slate-900">
@@ -632,18 +638,18 @@ export function DashboardView({
                     key={campus.id}
                     type="button"
                     onClick={() => onOpenPlannerWithCampus(campus.id)}
-                    className="w-full py-2.5 px-2 -mx-2 rounded-lg hover:bg-slate-50 transition-colors text-left"
+                    className="w-full py-3 px-2 rounded-xl hover:bg-slate-50 active:bg-slate-100/70 transition-colors text-left"
                   >
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="inline-flex items-center gap-2 font-semibold text-slate-900 truncate">
+                      <span className="inline-flex items-center gap-2 font-semibold text-slate-900 min-w-0 truncate">
                         <span className={`w-2 h-2 rounded-full shrink-0 ${cStyle.dot}`} />
                         <span className="truncate">{campus.name}</span>
                       </span>
-                      <span className="font-mono text-slate-700 tabular-nums shrink-0">
-                        {readyOrPub}/{total} ready · Stories {storiesReady}/{total}
+                      <span className="font-mono text-[11px] sm:text-xs text-slate-700 tabular-nums shrink-0">
+                        {readyOrPub}/{total} · Stories {storiesReady}/{total}
                       </span>
                     </div>
-                    <div className="mt-1.5 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                    <div className="mt-2 h-1.5 rounded-full bg-slate-100 overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all duration-300 ${cStyle.bar}`}
                         style={{ width: `${pct}%` }}

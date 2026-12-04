@@ -85,10 +85,10 @@ export function RewardsView({ onOpenRewardSettings, onOpenPlanner }: RewardsView
   }, [posts]);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="space-y-3.5 sm:space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
         <div>
-          <h2 className="font-display text-lg sm:text-xl font-bold text-slate-900">
+          <h2 className="font-display text-base sm:text-xl font-bold text-slate-900">
             Rewards, Streaks &amp; Badges
           </h2>
           <p className="text-xs text-slate-500">
@@ -97,12 +97,12 @@ export function RewardsView({ onOpenRewardSettings, onOpenPlanner }: RewardsView
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2">
           {canManageSettings && (
             <button
               type="button"
               onClick={onOpenRewardSettings}
-              className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg h-9"
+              className="flex-1 sm:flex-none px-3.5 py-2 sm:py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl sm:rounded-lg h-10 sm:h-9"
             >
               Edit Rules
             </button>
@@ -110,7 +110,7 @@ export function RewardsView({ onOpenRewardSettings, onOpenPlanner }: RewardsView
           <button
             type="button"
             onClick={onOpenPlanner}
-            className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg h-9 ${palette.primaryBtn}`}
+            className={`flex-1 sm:flex-none px-3.5 py-2 sm:py-1.5 text-xs font-semibold rounded-xl sm:rounded-lg h-10 sm:h-9 ${palette.primaryBtn}`}
           >
             Open Schedule
           </button>
@@ -122,7 +122,7 @@ export function RewardsView({ onOpenRewardSettings, onOpenPlanner }: RewardsView
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.22 }}
-        className={`rounded-xl bg-gradient-to-r ${palette.heroGradient} text-white p-5 shadow-md`}
+        className={`rounded-2xl sm:rounded-xl bg-gradient-to-r ${palette.heroGradient} text-white p-4 sm:p-5 shadow-md`}
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5">
@@ -164,17 +164,17 @@ export function RewardsView({ onOpenRewardSettings, onOpenPlanner }: RewardsView
       </motion.section>
 
       {/* Trackers */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-2">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-            <span>Daily Target</span>
-            <Target className="w-4 h-4 text-sky-600" />
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+        <div className="bg-white border border-slate-200 rounded-2xl sm:rounded-xl p-3 sm:p-4 shadow-xs space-y-1.5 sm:space-y-2">
+          <div className="flex items-center justify-between text-[11px] sm:text-xs font-semibold text-slate-500">
+            <span className="truncate">Daily</span>
+            <Target className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-600 shrink-0" />
           </div>
-          <div className="flex items-baseline justify-between">
-            <span className="font-display text-xl font-bold text-slate-900 tabular-nums">
+          <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-0.5">
+            <span className="font-display text-lg sm:text-xl font-bold text-slate-900 tabular-nums">
               {rewards.dailyDoneCount}/{rewards.dailyTarget}
             </span>
-            <span className="text-xs font-mono font-semibold text-sky-700">
+            <span className="text-[11px] sm:text-xs font-mono font-semibold text-sky-700">
               {rewards.dailyProgressPct}%
             </span>
           </div>
@@ -186,16 +186,16 @@ export function RewardsView({ onOpenRewardSettings, onOpenPlanner }: RewardsView
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-2">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-            <span>Weekly Goal</span>
-            <Trophy className="w-4 h-4 text-emerald-600" />
+        <div className="bg-white border border-slate-200 rounded-2xl sm:rounded-xl p-3 sm:p-4 shadow-xs space-y-1.5 sm:space-y-2">
+          <div className="flex items-center justify-between text-[11px] sm:text-xs font-semibold text-slate-500">
+            <span className="truncate">Weekly</span>
+            <Trophy className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 shrink-0" />
           </div>
-          <div className="flex items-baseline justify-between">
-            <span className="font-display text-xl font-bold text-slate-900 tabular-nums">
+          <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-0.5">
+            <span className="font-display text-lg sm:text-xl font-bold text-slate-900 tabular-nums">
               {rewards.weeklyDoneCount}/{rewards.weeklyTarget}
             </span>
-            <span className="text-xs font-mono font-semibold text-emerald-700">
+            <span className="text-[11px] sm:text-xs font-mono font-semibold text-emerald-700">
               {rewards.weeklyProgressPct}%
             </span>
           </div>
@@ -207,16 +207,18 @@ export function RewardsView({ onOpenRewardSettings, onOpenPlanner }: RewardsView
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-2">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-            <span>Consistency Streak</span>
-            <Flame className="w-4 h-4 text-amber-600" />
+        <div className="bg-white border border-slate-200 rounded-2xl sm:rounded-xl p-3 sm:p-4 shadow-xs space-y-1.5 sm:space-y-2">
+          <div className="flex items-center justify-between text-[11px] sm:text-xs font-semibold text-slate-500">
+            <span className="truncate">Streak</span>
+            <Flame className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-600 shrink-0" />
           </div>
-          <div className="flex items-baseline justify-between">
-            <span className="font-display text-xl font-bold text-slate-900 tabular-nums">
+          <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-0.5">
+            <span className="font-display text-lg sm:text-xl font-bold text-slate-900 tabular-nums">
               {rewards.currentStreak}d
             </span>
-            <span className="text-xs font-mono text-amber-700">Best: {rewards.bestStreak}d</span>
+            <span className="text-[11px] sm:text-xs font-mono text-amber-700 truncate">
+              Best {rewards.bestStreak}d
+            </span>
           </div>
           <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
             <div
@@ -236,7 +238,7 @@ export function RewardsView({ onOpenRewardSettings, onOpenPlanner }: RewardsView
       </div>
 
       {/* Badges */}
-      <section className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5">
+      <section className="bg-white border border-slate-200 rounded-2xl sm:rounded-xl p-4 sm:p-5">
         <h3 className="font-display text-sm sm:text-base font-semibold text-slate-900 mb-3">
           Achievement Badges
         </h3>

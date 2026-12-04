@@ -114,6 +114,8 @@ export default async function handler() {
     theme_color: themeColor,
     background_color: '#EEF2F7',
     display: 'standalone',
+    display_override: ['standalone', 'minimal-ui'],
+    prefer_related_applications: false,
     orientation: 'any',
     start_url: '/',
     scope: '/',

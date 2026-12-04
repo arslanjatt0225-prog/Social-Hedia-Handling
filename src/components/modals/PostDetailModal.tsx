@@ -91,7 +91,7 @@ export function PostDetailModal({
             type="button"
             onClick={onClose}
             aria-label="Close post details"
-            className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 shrink-0"
+            className="w-10 h-10 sm:w-8 sm:h-8 rounded-xl sm:rounded-lg inline-flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -303,14 +303,14 @@ export function PostDetailModal({
         </div>
 
         {/* Footer */}
-        <div className="bg-slate-50 border-t border-slate-200 pb-safe">
+        <div className="bg-slate-50 border-t border-slate-200 pb-safe shrink-0">
           <div className="px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             {canDeletePosts && (
               <button
                 type="button"
                 onClick={() => onDelete(post)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium text-rose-700 hover:bg-rose-50 border border-rose-200 rounded-lg h-9"
+                className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 text-xs sm:text-sm font-medium text-rose-700 hover:bg-rose-50 border border-rose-200 rounded-xl sm:rounded-lg h-10 sm:h-9"
               >
                 <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Delete</span>
@@ -322,7 +322,7 @@ export function PostDetailModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-1.5 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg h-9"
+              className="px-3.5 py-2 sm:py-1.5 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl sm:rounded-lg h-10 sm:h-9"
             >
               Close
             </button>
@@ -330,7 +330,7 @@ export function PostDetailModal({
               <button
                 type="button"
                 onClick={() => onEdit(post)}
-                className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-xs sm:text-sm font-semibold rounded-lg h-9 ${palette.primaryBtn}`}
+                className={`inline-flex items-center gap-1.5 px-4 py-2 sm:py-1.5 text-xs sm:text-sm font-semibold rounded-xl sm:rounded-lg h-10 sm:h-9 ${palette.primaryBtn}`}
               >
                 <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Edit / Reschedule</span>

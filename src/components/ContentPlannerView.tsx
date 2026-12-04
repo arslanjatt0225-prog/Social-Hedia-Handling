@@ -12,7 +12,9 @@ import {
   Pencil,
   Plus,
   Search,
+  SlidersHorizontal,
   Trash2,
+  X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { usePlanner } from '../context/PlannerContext';
@@ -82,6 +84,7 @@ export function ContentPlannerView({
   const [viewMode, setViewMode] = useState<'calendar' | 'week' | 'table'>('calendar');
   const [listScope, setListScope] = useState<PlannerScopeMode>('current-month');
   const [sortBy, setSortBy] = useState<SortOption>('date-asc');
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   const getTopicName = (id: string) => topicMap.get(id)?.name ?? 'Topic';
   const getCampusName = (id: string) => campusMap.get(id)?.name ?? 'Campus';
@@ -138,14 +141,15 @@ export function ContentPlannerView({
 
   const weekDates = useMemo(() => getWeekDatesISO(selectedDate), [selectedDate]);
 
-  const hasActiveFilters =
-    filters.search !== '' ||
-    filters.campusId !== 'all' ||
-    filters.topicId !== 'all' ||
-    filters.postStatus !== 'all' ||
-    filters.storyStatus !== 'all' ||
-    filters.dateFilter !== '' ||
-    filters.onlyMissingStory;
+  const activeFilterCount =
+    (filters.campusId !== 'all' ? 1 : 0) +
+    (filters.topicId !== 'all' ? 1 : 0) +
+    (filters.postStatus !== 'all' ? 1 : 0) +
+    (filters.storyStatus !== 'all' ? 1 : 0) +
+    (filters.dateFilter ? 1 : 0) +
+    (filters.onlyMissingStory ? 1 : 0);
+
+  const hasActiveFilters = filters.search !== '' || activeFilterCount > 0;
 
   const handleDateSelectorChange = (nextDate: string) => {
     if (!nextDate) {
@@ -186,23 +190,23 @@ export function ContentPlannerView({
   }, [filters.dateFilter, listScope, selectedDate, activeMonthKey]);
 
   return (
-    <div className="space-y-4">
-      {/* Slim Toolbar & Filters */}
-      <div className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4 space-y-3 shadow-xs">
+    <div className="space-y-3.5 sm:space-y-4">
+      {/* Mobile-First Compact App Toolbar */}
+      <div className="bg-white border border-slate-200 rounded-2xl sm:rounded-xl p-3 sm:p-4 space-y-2.5 sm:space-y-3 shadow-xs">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2">
             {/* View Mode */}
             <div
               role="tablist"
               aria-label="Schedule display mode"
-              className="inline-flex items-center p-0.5 bg-slate-100 rounded-lg"
+              className="inline-flex items-center p-1 sm:p-0.5 bg-slate-100 rounded-xl sm:rounded-lg"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={viewMode === 'calendar'}
                 onClick={() => setViewMode('calendar')}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg sm:rounded-md transition-colors whitespace-nowrap min-h-[34px] sm:min-h-0 ${
                   viewMode === 'calendar'
                     ? 'bg-white text-slate-900 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -216,7 +220,7 @@ export function ContentPlannerView({
                 role="tab"
                 aria-selected={viewMode === 'week'}
                 onClick={() => setViewMode('week')}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg sm:rounded-md transition-colors whitespace-nowrap min-h-[34px] sm:min-h-0 ${
                   viewMode === 'week'
                     ? 'bg-white text-slate-900 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -230,7 +234,7 @@ export function ContentPlannerView({
                 role="tab"
                 aria-selected={viewMode === 'table'}
                 onClick={() => setViewMode('table')}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg sm:rounded-md transition-colors whitespace-nowrap min-h-[34px] sm:min-h-0 ${
                   viewMode === 'table'
                     ? 'bg-white text-slate-900 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -245,7 +249,7 @@ export function ContentPlannerView({
             <div
               role="tablist"
               aria-label="Date range scope"
-              className="inline-flex items-center p-0.5 bg-slate-100 rounded-lg"
+              className="inline-flex items-center p-1 sm:p-0.5 bg-slate-100 rounded-xl sm:rounded-lg"
             >
               <button
                 type="button"
@@ -255,7 +259,7 @@ export function ContentPlannerView({
                   setListScope('selected-date');
                   if (filters.dateFilter) onChangeFilters({ ...filters, dateFilter: '' });
                 }}
-                className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                className={`px-2.5 py-1.5 text-xs font-medium rounded-lg sm:rounded-md transition-colors whitespace-nowrap min-h-[34px] sm:min-h-0 ${
                   listScope === 'selected-date'
                     ? `bg-white ${palette.accentText} font-semibold shadow-xs`
                     : 'text-slate-600 hover:text-slate-900'
@@ -271,7 +275,7 @@ export function ContentPlannerView({
                   setListScope('current-month');
                   if (filters.dateFilter) onChangeFilters({ ...filters, dateFilter: '' });
                 }}
-                className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                className={`px-2.5 py-1.5 text-xs font-medium rounded-lg sm:rounded-md transition-colors whitespace-nowrap min-h-[34px] sm:min-h-0 ${
                   listScope === 'current-month'
                     ? `bg-white ${palette.accentText} font-semibold shadow-xs`
                     : 'text-slate-600 hover:text-slate-900'
@@ -287,7 +291,7 @@ export function ContentPlannerView({
                   setListScope('all-dates');
                   if (filters.dateFilter) onChangeFilters({ ...filters, dateFilter: '' });
                 }}
-                className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                className={`px-2.5 py-1.5 text-xs font-medium rounded-lg sm:rounded-md transition-colors whitespace-nowrap min-h-[34px] sm:min-h-0 ${
                   listScope === 'all-dates'
                     ? `bg-white ${palette.accentText} font-semibold shadow-xs`
                     : 'text-slate-600 hover:text-slate-900'
@@ -298,8 +302,8 @@ export function ContentPlannerView({
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-            <div className="relative w-full sm:w-56">
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1 sm:w-56">
               <Search
                 className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
@@ -310,11 +314,29 @@ export function ContentPlannerView({
                 onChange={(e) => onChangeFilters({ ...filters, search: e.target.value })}
                 placeholder="Search post or story..."
                 aria-label="Search posts and stories"
-                className="w-full pl-8 pr-3 py-1.5 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 h-9"
+                className="w-full pl-8 pr-3 py-1.5 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl sm:rounded-lg text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 h-10 sm:h-9"
               />
             </div>
 
-            <div className="relative inline-flex items-center">
+            <button
+              type="button"
+              onClick={() => setMobileFiltersOpen(true)}
+              className={`md:hidden inline-flex items-center gap-1.5 px-3 h-10 rounded-xl border text-xs font-semibold shrink-0 active:scale-95 transition-all ${
+                activeFilterCount > 0
+                  ? `${palette.accentSoftBg} ${palette.accentSoftBorder} ${palette.accentSoftText}`
+                  : 'bg-slate-50 border-slate-200 text-slate-700'
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Filters</span>
+              {activeFilterCount > 0 && (
+                <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-slate-900 text-white text-[10px] font-mono flex items-center justify-center">
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
+
+            <div className="hidden md:inline-flex relative items-center">
               <ArrowUpDown
                 className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none"
                 aria-hidden="true"
@@ -323,7 +345,7 @@ export function ContentPlannerView({
                 value={sortBy}
                 aria-label="Sort posts"
                 onChange={(e) => setSortBy(e.target.value as SortOption)}
-                className="w-full sm:w-auto pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-700 font-medium h-9 focus:bg-white focus:outline-none"
+                className="w-auto pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-700 font-medium h-9 focus:bg-white focus:outline-none"
               >
                 <option value="date-asc">Earliest First</option>
                 <option value="date-desc">Latest First</option>
@@ -334,8 +356,8 @@ export function ContentPlannerView({
           </div>
         </div>
 
-        {/* Compact Filter Row */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pt-2.5 border-t border-slate-100">
+        {/* Desktop Compact Filter Row (Mobile uses the Filter Bottom Sheet) */}
+        <div className="hidden md:grid md:grid-cols-3 lg:grid-cols-6 gap-2 pt-2.5 border-t border-slate-100">
           <input
             type="date"
             aria-label="Filter by date"
@@ -445,7 +467,7 @@ export function ContentPlannerView({
 
       {/* Week View */}
       {viewMode === 'week' && (
-        <section className="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
+        <section className="bg-white border border-slate-200 rounded-2xl sm:rounded-xl shadow-xs overflow-hidden">
           <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-display text-sm sm:text-base font-semibold text-slate-900">
@@ -460,7 +482,7 @@ export function ContentPlannerView({
                 type="button"
                 onClick={() => handleShiftWeek(-7)}
                 aria-label="Previous week"
-                className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100"
+                className="inline-flex items-center justify-center w-9 h-9 sm:w-8 sm:h-8 rounded-xl sm:rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 active:scale-95"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -470,7 +492,7 @@ export function ContentPlannerView({
                   onChangeSelectedDate(todayISO);
                   onChangeActiveMonth(getMonthKey(todayISO));
                 }}
-                className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 h-8"
+                className="px-3 py-1 text-xs font-semibold rounded-xl sm:rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 h-9 sm:h-8"
               >
                 This Week
               </button>
@@ -478,14 +500,60 @@ export function ContentPlannerView({
                 type="button"
                 onClick={() => handleShiftWeek(7)}
                 aria-label="Next week"
-                className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100"
+                className="inline-flex items-center justify-center w-9 h-9 sm:w-8 sm:h-8 rounded-xl sm:rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 active:scale-95"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
+          {/* Mobile Horizontal Day Pill Scroller */}
+          <div className="md:hidden px-3 py-3 flex items-center gap-2 overflow-x-auto no-scrollbar snap-x">
+            {weekDates.map((dateKey) => {
+              const dayObj = parseISODate(dateKey);
+              const weekdayLabel = dayObj.toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 3);
+              const dayNum = dayObj.getDate();
+              const isToday = dateKey === todayISO;
+              const isSelected = dateKey === selectedDate;
+              const dayPosts = filteredPosts.filter((p) => p.plannedDate === dateKey);
+
+              return (
+                <button
+                  key={dateKey}
+                  type="button"
+                  onClick={() => {
+                    onChangeSelectedDate(dateKey);
+                    onChangeActiveMonth(getMonthKey(dateKey));
+                    setListScope('selected-date');
+                  }}
+                  className={`snap-start shrink-0 min-w-[54px] py-2 px-2.5 rounded-2xl border flex flex-col items-center gap-1 transition-all active:scale-95 ${
+                    isSelected
+                      ? `${palette.primaryBtn} border-transparent shadow-sm`
+                      : isToday
+                      ? `${palette.accentSoftBg} ${palette.accentSoftBorder} ${palette.accentSoftText}`
+                      : 'bg-slate-50 border-slate-200 text-slate-700'
+                  }`}
+                >
+                  <span className="text-[10px] font-semibold uppercase tracking-wide opacity-80">
+                    {weekdayLabel}
+                  </span>
+                  <span className="text-sm font-mono font-bold tabular-nums">{dayNum}</span>
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      dayPosts.length > 0
+                        ? isSelected
+                          ? 'bg-white'
+                          : 'bg-emerald-600'
+                        : 'bg-transparent'
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-7 divide-y md:divide-y-0 md:divide-x divide-slate-200">
             {weekDates.map((dateKey) => {
               const dayObj = parseISODate(dateKey);
               const weekdayLabel = dayObj.toLocaleDateString('en-US', { weekday: 'short' });
@@ -572,7 +640,7 @@ export function ContentPlannerView({
       )}
 
       {/* Selected / Filtered Schedule Table & Mobile Cards */}
-      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+      <section className="bg-white border border-slate-200 rounded-2xl sm:rounded-xl overflow-hidden shadow-xs">
         <div className="px-4 py-3 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h3 className="font-display text-sm sm:text-base font-semibold text-slate-900">
@@ -588,7 +656,7 @@ export function ContentPlannerView({
             <button
               type="button"
               onClick={() => onAddPostForDate(selectedDate)}
-              className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors h-9 whitespace-nowrap self-start sm:self-auto border ${palette.accentSoftBg} ${palette.accentSoftBorder} ${palette.accentSoftText}`}
+              className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 text-xs font-semibold rounded-xl sm:rounded-lg transition-colors h-10 sm:h-9 whitespace-nowrap self-stretch sm:self-auto border ${palette.accentSoftBg} ${palette.accentSoftBorder} ${palette.accentSoftText}`}
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Add for {formatReadableDate(selectedDate)}</span>
@@ -609,7 +677,7 @@ export function ContentPlannerView({
                 <button
                   type="button"
                   onClick={() => onAddPostForDate(selectedDate)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg ${palette.primaryBtn}`}
+                  className={`inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold rounded-xl sm:rounded-lg min-h-[42px] sm:min-h-0 ${palette.primaryBtn}`}
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Schedule Post</span>
@@ -619,7 +687,7 @@ export function ContentPlannerView({
                 <button
                   type="button"
                   onClick={handleResetFilters}
-                  className="px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg"
+                  className="px-4 py-2.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl sm:rounded-lg min-h-[42px] sm:min-h-0"
                 >
                   Clear Filters
                 </button>
@@ -774,7 +842,7 @@ export function ContentPlannerView({
                 return (
                   <div key={post.id} className="p-3.5 space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <button
                           type="button"
                           onClick={() => onViewPost(post)}
@@ -797,10 +865,10 @@ export function ContentPlannerView({
                     </div>
 
                     <div className="grid grid-cols-2 gap-2">
-                      <div className="p-2 rounded-lg bg-slate-50 border border-slate-200/80 space-y-1">
-                        <div className="flex items-center justify-between text-[10px] font-semibold text-slate-500">
+                      <div className="min-w-0 p-2 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+                        <div className="flex items-center justify-between gap-1 text-[10px] font-semibold text-slate-500">
                           <span>POST</span>
-                          <span className={post.postCreativeUrl ? 'text-emerald-700' : 'text-slate-400'}>
+                          <span className={`truncate ${post.postCreativeUrl ? 'text-emerald-700' : 'text-slate-400'}`}>
                             {post.postCreativeUrl ? 'Media OK' : 'No media'}
                           </span>
                         </div>
@@ -815,10 +883,10 @@ export function ContentPlannerView({
                         />
                       </div>
 
-                      <div className="p-2 rounded-lg bg-slate-50 border border-slate-200/80 space-y-1">
-                        <div className="flex items-center justify-between text-[10px] font-semibold text-slate-500">
+                      <div className="min-w-0 p-2 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+                        <div className="flex items-center justify-between gap-1 text-[10px] font-semibold text-slate-500">
                           <span>STORY</span>
-                          <span className={post.storyCreativeUrl ? 'text-emerald-700' : 'text-slate-400'}>
+                          <span className={`truncate ${post.storyCreativeUrl ? 'text-emerald-700' : 'text-slate-400'}`}>
                             {post.storyCreativeUrl ? 'Media OK' : 'No media'}
                           </span>
                         </div>
@@ -838,7 +906,7 @@ export function ContentPlannerView({
                       <button
                         type="button"
                         onClick={() => onViewPost(post)}
-                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 inline-flex items-center gap-1"
+                        className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 active:scale-95 inline-flex items-center gap-1.5 min-h-[38px]"
                       >
                         <Eye className="w-3.5 h-3.5" />
                         <span>View</span>
@@ -847,7 +915,7 @@ export function ContentPlannerView({
                         <button
                           type="button"
                           onClick={() => onEditPost(post)}
-                          className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-emerald-700 inline-flex items-center gap-1"
+                          className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-emerald-700 active:scale-95 inline-flex items-center gap-1.5 min-h-[38px]"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                           <span>Edit</span>
@@ -858,7 +926,7 @@ export function ContentPlannerView({
                           type="button"
                           onClick={() => onDeletePost(post)}
                           aria-label={`Delete ${post.title}`}
-                          className="w-8 h-8 rounded-lg border border-slate-200 text-rose-700 inline-flex items-center justify-center"
+                          className="w-10 h-[38px] rounded-xl border border-slate-200 text-rose-700 active:scale-95 inline-flex items-center justify-center"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -871,6 +939,155 @@ export function ContentPlannerView({
           </>
         )}
       </section>
+
+      {/* Mobile Filter & Sort Bottom Sheet */}
+      {mobileFiltersOpen && (
+        <div
+          className="fixed inset-0 z-50 md:hidden flex items-end justify-center bg-slate-950/60 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="mobile-filters-title"
+        >
+          <div className="bg-white border border-slate-200 rounded-t-3xl shadow-2xl w-full max-h-[88dvh] flex flex-col overflow-hidden pb-safe">
+            <div className="w-10 h-1 rounded-full bg-slate-200 mx-auto mt-2.5 shrink-0" aria-hidden="true" />
+            <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
+              <h3 id="mobile-filters-title" className="font-display text-base font-bold text-slate-900">
+                Filter &amp; Sort Schedule
+              </h3>
+              <button
+                type="button"
+                onClick={() => setMobileFiltersOpen(false)}
+                aria-label="Close filters"
+                className="w-9 h-9 rounded-xl inline-flex items-center justify-center text-slate-500 hover:bg-slate-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 overflow-y-auto space-y-3.5 text-xs">
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Sort Order</label>
+                  <select
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value as SortOption)}
+                    className="min-w-0 w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-800 h-11"
+                  >
+                    <option value="date-asc">Earliest First</option>
+                    <option value="date-desc">Latest First</option>
+                    <option value="title-asc">Title A–Z</option>
+                    <option value="status">Post Status</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Exact Date</label>
+                  <input
+                    type="date"
+                    value={filters.dateFilter || ''}
+                    onChange={(e) => handleDateSelectorChange(e.target.value)}
+                    className="min-w-0 w-full px-3 py-2 text-sm font-mono bg-slate-50 border border-slate-200 rounded-xl text-slate-800 h-11"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Campus</label>
+                  <select
+                    value={filters.campusId}
+                    onChange={(e) => onChangeFilters({ ...filters, campusId: e.target.value })}
+                    className="min-w-0 w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-800 h-11"
+                  >
+                    <option value="all">All Campuses</option>
+                    {campuses.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Topic</label>
+                  <select
+                    value={filters.topicId}
+                    onChange={(e) => onChangeFilters({ ...filters, topicId: e.target.value })}
+                    className="min-w-0 w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-800 h-11"
+                  >
+                    <option value="all">All Topics</option>
+                    {topics.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Post Status</label>
+                  <select
+                    value={filters.postStatus}
+                    onChange={(e) => onChangeFilters({ ...filters, postStatus: e.target.value })}
+                    className="min-w-0 w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-800 h-11"
+                  >
+                    <option value="all">All Statuses</option>
+                    {WORKFLOW_STATUS_ORDER.map((st) => (
+                      <option key={st} value={st}>
+                        {WORKFLOW_STATUS_STYLES[st].label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Story Status</label>
+                  <select
+                    value={filters.storyStatus}
+                    onChange={(e) => onChangeFilters({ ...filters, storyStatus: e.target.value })}
+                    className="min-w-0 w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-800 h-11"
+                  >
+                    <option value="all">All Statuses</option>
+                    {WORKFLOW_STATUS_ORDER.map((st) => (
+                      <option key={st} value={st}>
+                        {WORKFLOW_STATUS_STYLES[st].label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <label className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer min-h-[46px]">
+                <span className="font-semibold text-slate-800">Only posts missing Story media</span>
+                <input
+                  type="checkbox"
+                  checked={filters.onlyMissingStory}
+                  onChange={() =>
+                    onChangeFilters({ ...filters, onlyMissingStory: !filters.onlyMissingStory })
+                  }
+                  className="w-5 h-5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-600"
+                />
+              </label>
+            </div>
+
+            <div className="px-4 py-3 border-t border-slate-200 bg-slate-50 flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="flex-1 h-11 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-semibold"
+              >
+                Reset Filters
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileFiltersOpen(false)}
+                className={`flex-1 h-11 rounded-xl text-xs font-semibold ${palette.primaryBtn}`}
+              >
+                Show {displayedPosts.length} {displayedPosts.length === 1 ? 'Post' : 'Posts'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

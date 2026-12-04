@@ -10,7 +10,7 @@ export function OfflineIndicator() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-3 left-1/2 -translate-x-1/2 z-50 max-w-md w-[calc(100%-1.5rem)] rounded-xl bg-slate-900/95 text-white px-3.5 py-2.5 shadow-xl border border-slate-700 flex items-center gap-2.5 text-xs"
+      className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-4 left-1/2 -translate-x-1/2 z-40 max-w-md w-[calc(100%-1.5rem)] rounded-2xl lg:rounded-xl bg-slate-900/95 text-white px-3.5 py-2.5 shadow-xl border border-slate-700 flex items-center gap-2.5 text-xs"
     >
       <span className="w-7 h-7 rounded-lg bg-amber-500/20 text-amber-300 flex items-center justify-center shrink-0">
         <WifiOff className="w-4 h-4" aria-hidden="true" />

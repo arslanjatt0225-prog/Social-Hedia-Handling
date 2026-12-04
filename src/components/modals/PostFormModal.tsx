@@ -388,27 +388,27 @@ export function PostFormModal({
             disabled={submitting}
             onClick={onClose}
             aria-label="Close form"
-            className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100"
+            className="w-10 h-10 sm:w-8 sm:h-8 rounded-xl sm:rounded-lg inline-flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Tab Bar: Main Post vs Related Story */}
-        <div className="px-4 sm:px-5 pt-2.5 pb-2 bg-slate-50 border-b border-slate-200 grid grid-cols-2 gap-2">
+        <div className="px-4 sm:px-5 pt-2.5 pb-2 bg-slate-50 border-b border-slate-200 grid grid-cols-2 gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setActiveTab('post')}
-            className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 border transition-all ${
+            className={`py-2.5 sm:py-2 px-3 rounded-xl sm:rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 border transition-all min-h-[42px] sm:min-h-0 ${
               activeTab === 'post'
                 ? 'bg-white border-slate-300 text-slate-900 shadow-xs'
                 : 'border-transparent text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Layers className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
-            <span>1. Main Post</span>
+            <Layers className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" />
+            <span className="truncate">1. Main Post</span>
             <span
-              className={`ml-1 px-1.5 py-0.5 rounded text-[10px] ${
+              className={`ml-0.5 px-1.5 py-0.5 rounded text-[10px] shrink-0 ${
                 activePostUrl ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
               }`}
             >
@@ -419,16 +419,16 @@ export function PostFormModal({
           <button
             type="button"
             onClick={() => setActiveTab('story')}
-            className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 border transition-all ${
+            className={`py-2.5 sm:py-2 px-3 rounded-xl sm:rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 border transition-all min-h-[42px] sm:min-h-0 ${
               activeTab === 'story'
                 ? 'bg-white border-slate-300 text-slate-900 shadow-xs'
                 : 'border-transparent text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5 text-violet-700" aria-hidden="true" />
-            <span>2. Related Story</span>
+            <Sparkles className="w-3.5 h-3.5 text-violet-700 shrink-0" aria-hidden="true" />
+            <span className="truncate">2. Related Story</span>
             <span
-              className={`ml-1 px-1.5 py-0.5 rounded text-[10px] ${
+              className={`ml-0.5 px-1.5 py-0.5 rounded text-[10px] shrink-0 ${
                 activeStoryUrl ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
               }`}
             >
@@ -439,14 +439,14 @@ export function PostFormModal({
 
         <form onSubmit={handleSubmit} className="p-4 sm:p-5 overflow-y-auto space-y-3.5">
           {error && (
-            <div className="px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+            <div className="px-3 py-2 rounded-xl sm:rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
               {error}
             </div>
           )}
 
           {activeTab === 'post' ? (
             <>
-              <div>
+              <div className="min-w-0">
                 <label htmlFor="pf-title" className="block text-xs font-semibold text-slate-700 mb-1">
                   Post Title / Hook
                 </label>
@@ -458,13 +458,13 @@ export function PostFormModal({
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="e.g., Spring Admissions Campus Walkthrough"
-                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 h-10"
+                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl sm:rounded-lg text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 h-11 sm:h-10"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {/* Topic */}
-                <div>
+                <div className="min-w-0">
                   <div className="flex items-center justify-between mb-1">
                     <label htmlFor="pf-topic" className="text-xs font-semibold text-slate-700">
                       Topic
@@ -473,7 +473,7 @@ export function PostFormModal({
                       <button
                         type="button"
                         onClick={() => setAddingTopic((v) => !v)}
-                        className={`text-[11px] font-semibold inline-flex items-center gap-0.5 ${palette.accentText}`}
+                        className={`text-xs font-semibold inline-flex items-center gap-0.5 py-0.5 ${palette.accentText}`}
                       >
                         <Plus className="w-3 h-3" />
                         <span>{addingTopic ? 'Cancel' : 'New'}</span>
@@ -487,12 +487,12 @@ export function PostFormModal({
                         value={newTopicName}
                         onChange={(e) => setNewTopicName(e.target.value)}
                         placeholder="Topic name"
-                        className="flex-1 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg h-9"
+                        className="flex-1 min-w-0 px-3 py-1.5 text-sm sm:text-xs border border-slate-300 rounded-xl sm:rounded-lg h-11 sm:h-9"
                       />
                       <button
                         type="button"
                         onClick={() => void handleQuickCreateTopic()}
-                        className={`px-2.5 text-xs font-semibold rounded-lg h-9 ${palette.primaryBtn}`}
+                        className={`px-3.5 sm:px-2.5 text-xs font-semibold rounded-xl sm:rounded-lg h-11 sm:h-9 shrink-0 ${palette.primaryBtn}`}
                       >
                         Add
                       </button>
@@ -502,7 +502,7 @@ export function PostFormModal({
                       id="pf-topic"
                       value={topicId}
                       onChange={(e) => setTopicId(e.target.value)}
-                      className="w-full px-2.5 py-1.5 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg h-9"
+                      className="w-full px-3 sm:px-2.5 py-1.5 text-sm sm:text-sm bg-white border border-slate-200 rounded-xl sm:rounded-lg h-11 sm:h-9"
                     >
                       {topics.map((t) => (
                         <option key={t.id} value={t.id}>
@@ -514,7 +514,7 @@ export function PostFormModal({
                 </div>
 
                 {/* Campus */}
-                <div>
+                <div className="min-w-0">
                   <div className="flex items-center justify-between mb-1">
                     <label htmlFor="pf-campus" className="text-xs font-semibold text-slate-700">
                       Campus
@@ -523,7 +523,7 @@ export function PostFormModal({
                       <button
                         type="button"
                         onClick={() => setAddingCampus((v) => !v)}
-                        className={`text-[11px] font-semibold inline-flex items-center gap-0.5 ${palette.accentText}`}
+                        className={`text-xs font-semibold inline-flex items-center gap-0.5 py-0.5 ${palette.accentText}`}
                       >
                         <Plus className="w-3 h-3" />
                         <span>{addingCampus ? 'Cancel' : 'New'}</span>
@@ -537,12 +537,12 @@ export function PostFormModal({
                         value={newCampusName}
                         onChange={(e) => setNewCampusName(e.target.value)}
                         placeholder="Campus name"
-                        className="flex-1 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg h-9"
+                        className="flex-1 min-w-0 px-3 py-1.5 text-sm sm:text-xs border border-slate-300 rounded-xl sm:rounded-lg h-11 sm:h-9"
                       />
                       <button
                         type="button"
                         onClick={() => void handleQuickCreateCampus()}
-                        className={`px-2.5 text-xs font-semibold rounded-lg h-9 ${palette.primaryBtn}`}
+                        className={`px-3.5 sm:px-2.5 text-xs font-semibold rounded-xl sm:rounded-lg h-11 sm:h-9 shrink-0 ${palette.primaryBtn}`}
                       >
                         Add
                       </button>
@@ -552,7 +552,7 @@ export function PostFormModal({
                       id="pf-campus"
                       value={campusId}
                       onChange={(e) => setCampusId(e.target.value)}
-                      className="w-full px-2.5 py-1.5 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg h-9"
+                      className="w-full px-3 sm:px-2.5 py-1.5 text-sm bg-white border border-slate-200 rounded-xl sm:rounded-lg h-11 sm:h-9"
                     >
                       {campuses.map((c) => (
                         <option key={c.id} value={c.id}>
@@ -564,7 +564,7 @@ export function PostFormModal({
                 </div>
 
                 {/* Format */}
-                <div>
+                <div className="min-w-0">
                   <label htmlFor="pf-type" className="block text-xs font-semibold text-slate-700 mb-1">
                     Post Format
                   </label>
@@ -572,7 +572,7 @@ export function PostFormModal({
                     id="pf-type"
                     value={postType}
                     onChange={(e) => setPostType(e.target.value as PostType)}
-                    className="w-full px-2.5 py-1.5 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg h-9"
+                    className="w-full px-3 sm:px-2.5 py-1.5 text-sm bg-white border border-slate-200 rounded-xl sm:rounded-lg h-11 sm:h-9"
                   >
                     {Object.values(PostType).map((type) => (
                       <option key={type} value={type}>
@@ -584,7 +584,7 @@ export function PostFormModal({
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div>
+                <div className="min-w-0">
                   <label
                     htmlFor="pf-date"
                     className="block text-xs font-semibold text-slate-700 mb-1"
@@ -600,11 +600,11 @@ export function PostFormModal({
                       setPlannedDate(e.target.value);
                       if (!editingPost) setStoryPlannedDate(e.target.value);
                     }}
-                    className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-lg h-9"
+                    className="w-full min-w-0 px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-xl sm:rounded-lg h-11 sm:h-9"
                   />
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <label
                     htmlFor="pf-time"
                     className="block text-xs font-semibold text-slate-700 mb-1"
@@ -617,11 +617,11 @@ export function PostFormModal({
                     required
                     value={plannedTime}
                     onChange={(e) => setPlannedTime(e.target.value)}
-                    className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-lg h-9"
+                    className="w-full min-w-0 px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-xl sm:rounded-lg h-11 sm:h-9"
                   />
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <label
                     htmlFor="pf-status"
                     className="block text-xs font-semibold text-slate-700 mb-1"
@@ -638,7 +638,7 @@ export function PostFormModal({
                         setActualPostingDate(plannedDate || todayISO);
                       }
                     }}
-                    className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg h-9"
+                    className="w-full min-w-0 px-2.5 py-1.5 text-xs sm:text-xs bg-white border border-slate-200 rounded-xl sm:rounded-lg h-11 sm:h-9"
                   >
                     {WORKFLOW_STATUS_ORDER.map((st) => (
                       <option key={st} value={st}>
@@ -648,7 +648,7 @@ export function PostFormModal({
                   </select>
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <label
                     htmlFor="pf-actual"
                     className="block text-xs font-semibold text-slate-700 mb-1"
@@ -660,12 +660,12 @@ export function PostFormModal({
                     type="date"
                     value={actualPostingDate}
                     onChange={(e) => setActualPostingDate(e.target.value)}
-                    className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-lg h-9"
+                    className="w-full min-w-0 px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-xl sm:rounded-lg h-11 sm:h-9"
                   />
                 </div>
               </div>
 
-              <div>
+              <div className="min-w-0">
                 <label
                   htmlFor="pf-caption"
                   className="block text-xs font-semibold text-slate-700 mb-1"
@@ -679,7 +679,7 @@ export function PostFormModal({
                   value={captionNotes}
                   onChange={(e) => setCaptionNotes(e.target.value)}
                   placeholder="Write post caption, hashtags, or editing notes..."
-                  className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg resize-y"
+                  className="w-full px-3 py-2.5 text-sm bg-white border border-slate-200 rounded-xl sm:rounded-lg resize-y"
                 />
               </div>
 
@@ -722,16 +722,16 @@ export function PostFormModal({
                         <button
                           type="button"
                           onClick={() => postFileInputRef.current?.click()}
-                          className="text-[11px] font-semibold text-slate-700 underline"
+                          className="text-xs font-semibold text-slate-700 underline min-h-[32px] inline-flex items-center"
                         >
                           Replace
                         </button>
                         <button
                           type="button"
                           onClick={() => clearMedia('post')}
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-700"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 min-h-[32px]"
                         >
-                          <Trash2 className="w-3 h-3" />
+                          <Trash2 className="w-3.5 h-3.5" />
                           <span>Remove</span>
                         </button>
                       </div>
@@ -741,7 +741,7 @@ export function PostFormModal({
                   <button
                     type="button"
                     onClick={() => postFileInputRef.current?.click()}
-                    className="w-full py-2.5 px-3 rounded-xl border border-dashed border-slate-300 hover:border-slate-400 bg-slate-50/70 text-xs font-medium text-slate-600 flex items-center justify-center gap-2"
+                    className="w-full py-3 sm:py-2.5 px-3 rounded-xl border border-dashed border-slate-300 hover:border-slate-400 bg-slate-50/70 text-xs font-medium text-slate-600 flex items-center justify-center gap-2 min-h-[46px]"
                   >
                     <ImagePlus className="w-4 h-4 text-slate-500" />
                     <span>Upload Main Post Image or Video</span>
@@ -751,7 +751,7 @@ export function PostFormModal({
             </>
           ) : (
             <>
-              <div>
+              <div className="min-w-0">
                 <label
                   htmlFor="sf-title"
                   className="block text-xs font-semibold text-slate-700 mb-1"
@@ -765,12 +765,12 @@ export function PostFormModal({
                   value={storyTitle}
                   onChange={(e) => setStoryTitle(e.target.value)}
                   placeholder={title ? `${title} — Story` : 'e.g., Admissions Q&A Story'}
-                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg h-10"
+                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl sm:rounded-lg h-11 sm:h-10"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
+                <div className="min-w-0">
                   <label
                     htmlFor="sf-date"
                     className="block text-xs font-semibold text-slate-700 mb-1"
@@ -782,11 +782,11 @@ export function PostFormModal({
                     type="date"
                     value={storyPlannedDate}
                     onChange={(e) => setStoryPlannedDate(e.target.value)}
-                    className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-lg h-9"
+                    className="w-full min-w-0 px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-xl sm:rounded-lg h-11 sm:h-9"
                   />
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <label
                     htmlFor="sf-time"
                     className="block text-xs font-semibold text-slate-700 mb-1"
@@ -798,11 +798,11 @@ export function PostFormModal({
                     type="time"
                     value={storyPlannedTime}
                     onChange={(e) => setStoryPlannedTime(e.target.value)}
-                    className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-lg h-9"
+                    className="w-full min-w-0 px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-xl sm:rounded-lg h-11 sm:h-9"
                   />
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <label
                     htmlFor="sf-status"
                     className="block text-xs font-semibold text-slate-700 mb-1"
@@ -813,7 +813,7 @@ export function PostFormModal({
                     id="sf-status"
                     value={storyStatus}
                     onChange={(e) => setStoryStatus(e.target.value as WorkflowStatus)}
-                    className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg h-9"
+                    className="w-full min-w-0 px-2.5 py-1.5 text-sm sm:text-xs bg-white border border-slate-200 rounded-xl sm:rounded-lg h-11 sm:h-9"
                   >
                     {WORKFLOW_STATUS_ORDER.map((st) => (
                       <option key={st} value={st}>
@@ -824,7 +824,7 @@ export function PostFormModal({
                 </div>
               </div>
 
-              <div>
+              <div className="min-w-0">
                 <label
                   htmlFor="sf-caption"
                   className="block text-xs font-semibold text-slate-700 mb-1"
@@ -838,7 +838,7 @@ export function PostFormModal({
                   value={storyCaptionNotes}
                   onChange={(e) => setStoryCaptionNotes(e.target.value)}
                   placeholder="Story text overlay, poll prompt, link sticker URL, or notes..."
-                  className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg resize-y"
+                  className="w-full px-3 py-2.5 text-sm bg-white border border-slate-200 rounded-xl sm:rounded-lg resize-y"
                 />
               </div>
 
@@ -881,16 +881,16 @@ export function PostFormModal({
                         <button
                           type="button"
                           onClick={() => storyFileInputRef.current?.click()}
-                          className="text-[11px] font-semibold text-violet-800 underline"
+                          className="text-xs font-semibold text-violet-800 underline min-h-[32px] inline-flex items-center"
                         >
                           Replace Story Media
                         </button>
                         <button
                           type="button"
                           onClick={() => clearMedia('story')}
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-700"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 min-h-[32px]"
                         >
-                          <Trash2 className="w-3 h-3" />
+                          <Trash2 className="w-3.5 h-3.5" />
                           <span>Remove</span>
                         </button>
                       </div>
@@ -900,7 +900,7 @@ export function PostFormModal({
                   <button
                     type="button"
                     onClick={() => storyFileInputRef.current?.click()}
-                    className="w-full py-2.5 px-3 rounded-xl border border-dashed border-violet-300 hover:border-violet-400 bg-violet-50/40 text-xs font-medium text-violet-800 flex items-center justify-center gap-2"
+                    className="w-full py-3 sm:py-2.5 px-3 rounded-xl border border-dashed border-violet-300 hover:border-violet-400 bg-violet-50/40 text-xs font-medium text-violet-800 flex items-center justify-center gap-2 min-h-[46px]"
                   >
                     <ImagePlus className="w-4 h-4 text-violet-600" />
                     <span>Upload Separate Story Image or Video</span>
@@ -911,11 +911,11 @@ export function PostFormModal({
           )}
 
           {/* Footer */}
-          <div className="pt-3 pb-safe flex flex-col-reverse sm:flex-row sm:justify-between sm:items-center gap-2 border-t border-slate-100">
+          <div className="pt-3 pb-safe flex flex-col-reverse sm:flex-row sm:justify-between sm:items-center gap-2.5 border-t border-slate-100">
             <button
               type="button"
               onClick={() => setActiveTab(activeTab === 'post' ? 'story' : 'post')}
-              className="text-xs font-semibold text-slate-600 hover:text-slate-900 underline text-center sm:text-left py-1"
+              className="text-xs font-semibold text-slate-600 hover:text-slate-900 underline text-center sm:text-left py-2 sm:py-1"
             >
               {activeTab === 'post' ? 'Next: Configure Related Story →' : '← Back to Main Post'}
             </button>
@@ -925,14 +925,14 @@ export function PostFormModal({
                 type="button"
                 disabled={submitting}
                 onClick={onClose}
-                className="px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl sm:rounded-lg h-10 sm:h-9"
+                className="flex-1 sm:flex-none px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl sm:rounded-lg h-11 sm:h-9"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className={`inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl sm:rounded-lg h-10 sm:h-9 disabled:opacity-60 ${palette.primaryBtn}`}
+                className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl sm:rounded-lg h-11 sm:h-9 disabled:opacity-60 ${palette.primaryBtn}`}
               >
                 {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />}
                 <span>

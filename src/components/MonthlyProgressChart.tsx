@@ -114,7 +114,7 @@ export function MonthlyProgressChart({
   const yTicks = [0, Math.round(maxTotal / 2), maxTotal];
 
   return (
-    <section className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-xs flex flex-col justify-between">
+    <section className="bg-white border border-slate-200 rounded-2xl sm:rounded-xl p-4 sm:p-5 shadow-xs flex flex-col justify-between">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3.5">
         <div>
           <h2 className="font-display text-sm sm:text-base font-semibold text-slate-900">
@@ -130,14 +130,14 @@ export function MonthlyProgressChart({
         <div
           role="tablist"
           aria-label="Chart view"
-          className="inline-flex items-center p-0.5 bg-slate-100 rounded-lg self-start sm:self-auto"
+          className="grid grid-cols-2 sm:inline-flex items-center p-1 sm:p-0.5 bg-slate-100 rounded-xl sm:rounded-lg w-full sm:w-auto"
         >
           <button
             type="button"
             role="tab"
             aria-selected={chartMode === 'weekly'}
             onClick={() => setChartMode('weekly')}
-            className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+            className={`px-2.5 py-1.5 sm:py-1 text-xs font-medium rounded-lg sm:rounded-md transition-colors whitespace-nowrap min-h-[36px] sm:min-h-0 ${
               chartMode === 'weekly'
                 ? 'bg-white text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -150,7 +150,7 @@ export function MonthlyProgressChart({
             role="tab"
             aria-selected={chartMode === 'monthly'}
             onClick={() => setChartMode('monthly')}
-            className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+            className={`px-2.5 py-1.5 sm:py-1 text-xs font-medium rounded-lg sm:rounded-md transition-colors whitespace-nowrap min-h-[36px] sm:min-h-0 ${
               chartMode === 'monthly'
                 ? 'bg-white text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -163,18 +163,18 @@ export function MonthlyProgressChart({
 
       {/* Compact Legend */}
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100 text-[11px]">
-        <div className="flex flex-wrap items-center gap-3 text-slate-600">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-600">
           <span className="inline-flex items-center gap-1">
             <span className="w-2 h-2 rounded-xs bg-emerald-600" aria-hidden="true" />
             <span>Published</span>
           </span>
           <span className="inline-flex items-center gap-1">
             <span className="w-2 h-2 rounded-xs bg-sky-500" aria-hidden="true" />
-            <span>Ready / Sched.</span>
+            <span>Ready</span>
           </span>
           <span className="inline-flex items-center gap-1">
             <span className="w-2 h-2 rounded-xs bg-amber-500" aria-hidden="true" />
-            <span>Process / Idea</span>
+            <span>Process</span>
           </span>
           <span className="inline-flex items-center gap-1">
             <span className="w-2 h-2 rounded-xs bg-rose-500" aria-hidden="true" />
@@ -227,10 +227,11 @@ export function MonthlyProgressChart({
               <button
                 key={bucket.key}
                 type="button"
+                onClick={() => setHoveredKey(bucket.key)}
                 onMouseEnter={() => setHoveredKey(bucket.key)}
                 onFocus={() => setHoveredKey(bucket.key)}
                 onMouseLeave={() => setHoveredKey(null)}
-                className="group relative flex-1 max-w-[64px] h-full flex flex-col justify-end items-center focus:outline-none"
+                className="group relative flex-1 max-w-[64px] h-full flex flex-col justify-end items-center focus:outline-none active:scale-95 transition-transform"
                 aria-label={`${bucket.label}: ${bucket.published} published, ${bucket.readyOrScheduled} ready`}
               >
                 <span

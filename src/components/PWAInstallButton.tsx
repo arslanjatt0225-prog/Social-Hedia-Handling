@@ -93,7 +93,7 @@ export function PWAInstallButton({
                   type="button"
                   onClick={() => setGuideOpen(false)}
                   aria-label="Close install instructions"
-                  className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/70"
+                  className="inline-flex items-center justify-center w-10 h-10 sm:w-8 sm:h-8 rounded-xl sm:rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/70"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -218,7 +218,7 @@ export function PWAInstallButton({
                 <button
                   type="button"
                   onClick={() => setGuideOpen(false)}
-                  className={`px-4 py-2 text-xs font-semibold rounded-lg ${palette.primaryBtn}`}
+                  className={`w-full sm:w-auto px-4 py-2.5 sm:py-2 text-xs font-semibold rounded-xl sm:rounded-lg min-h-[42px] sm:min-h-0 ${palette.primaryBtn}`}
                 >
                   Got it
                 </button>
@@ -232,7 +232,7 @@ export function PWAInstallButton({
   if (variant === 'card') {
     return (
       <>
-        <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="bg-white border border-slate-200 rounded-2xl sm:rounded-xl p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3 min-w-0">
             <span
               className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${

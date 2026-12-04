@@ -14,6 +14,8 @@ const PWA_MANIFEST = {
   theme_color: '#0B132B',
   background_color: '#EEF2F7',
   display: 'standalone' as const,
+  display_override: ['standalone', 'minimal-ui'] as ('standalone' | 'minimal-ui')[],
+  prefer_related_applications: false,
   orientation: 'any' as const,
   start_url: '/',
   scope: '/',

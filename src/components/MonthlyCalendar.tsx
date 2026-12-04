@@ -51,7 +51,7 @@ export function MonthlyCalendar({
   };
 
   return (
-    <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+    <div className="bg-white border border-slate-200 rounded-2xl sm:rounded-xl overflow-hidden shadow-xs">
       <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2">
         <h3 className="font-display text-sm sm:text-base font-semibold text-slate-900 truncate">
           {formatMonthLabel(monthKey)}
@@ -61,7 +61,7 @@ export function MonthlyCalendar({
           <button
             type="button"
             onClick={handleJumpToday}
-            className="px-2.5 py-1 text-xs font-medium text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-md transition-colors h-8 whitespace-nowrap"
+            className="px-3 py-1 text-xs font-medium text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-xl sm:rounded-md transition-colors h-9 sm:h-8 whitespace-nowrap"
           >
             Today
           </button>
@@ -69,7 +69,7 @@ export function MonthlyCalendar({
             type="button"
             onClick={() => onChangeMonth(shiftMonthKey(monthKey, -1))}
             aria-label="Previous month"
-            className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors"
+            className="inline-flex items-center justify-center w-9 h-9 sm:w-8 sm:h-8 rounded-xl sm:rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 active:scale-95 transition-all"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -77,7 +77,7 @@ export function MonthlyCalendar({
             type="button"
             onClick={() => onChangeMonth(shiftMonthKey(monthKey, 1))}
             aria-label="Next month"
-            className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors"
+            className="inline-flex items-center justify-center w-9 h-9 sm:w-8 sm:h-8 rounded-xl sm:rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 active:scale-95 transition-all"
           >
             <ChevronRight className="w-4 h-4" />
           </button>

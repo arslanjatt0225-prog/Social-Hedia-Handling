@@ -101,10 +101,10 @@ export function Sidebar({
   const roleBadgeLabel = isAdmin ? 'Admin' : canEditPosts ? 'Editor' : 'Viewer';
 
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-[#0B132B] text-slate-100 border-r border-slate-800/80 w-[272px] lg:w-60 shadow-xl">
+    <div className="flex h-full flex-col bg-[#0B132B] text-slate-100 border-r border-slate-800/80 w-[284px] lg:w-60 rounded-r-3xl lg:rounded-none shadow-2xl lg:shadow-xl overflow-hidden">
       {/* Slim Academy Header */}
       <div className="pt-safe border-b border-slate-800/80">
-        <div className="flex items-center justify-between gap-2.5 px-3.5 py-3.5">
+        <div className="flex items-center justify-between gap-2.5 px-4 py-3.5">
           <div className="flex items-center gap-2.5 min-w-0">
             <AcademyLogo
               logoUrl={settings.logoUrl}
@@ -124,7 +124,7 @@ export function Sidebar({
             type="button"
             onClick={onCloseMobile}
             aria-label="Close navigation menu"
-            className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 active:scale-95 transition-all"
+            className="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 active:scale-95 transition-all"
           >
             <X className="w-5 h-5" />
           </button>
@@ -132,7 +132,7 @@ export function Sidebar({
       </div>
 
       {/* Slim Primary Navigation */}
-      <nav aria-label="Primary navigation" className="flex-1 px-2.5 py-4 space-y-1 overflow-y-auto">
+      <nav aria-label="Primary navigation" className="flex-1 px-2.5 py-4 space-y-1.5 overflow-y-auto">
         {navItems
           .filter((item) => item.visible)
           .map((item) => {
@@ -146,15 +146,15 @@ export function Sidebar({
                   onSelectSection(item.id);
                   onCloseMobile();
                 }}
-                className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-left transition-all min-h-[44px] active:scale-[0.98] focus:outline-none focus-visible:ring-2 ${palette.primaryRing} ${
+                className={`w-full flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-2xl lg:rounded-xl text-left transition-all min-h-[48px] lg:min-h-[42px] active:scale-[0.98] focus:outline-none focus-visible:ring-2 ${palette.primaryRing} ${
                   isActive
                     ? palette.sidebarActiveBg
                     : 'text-slate-300 hover:bg-white/10 hover:text-white'
                 }`}
               >
-                <span className="flex items-center gap-2.5 min-w-0">
+                <span className="flex items-center gap-3 lg:gap-2.5 min-w-0">
                   <Icon
-                    className={`w-4 h-4 shrink-0 ${
+                    className={`w-[18px] h-[18px] lg:w-4 lg:h-4 shrink-0 ${
                       isActive ? palette.sidebarActiveIcon : 'text-slate-400'
                     }`}
                     aria-hidden="true"

@@ -37,15 +37,30 @@ export function registerGlobalInstallPromptCapture() {
   window.addEventListener('appinstalled', () => {
     sharedDeferredPrompt = null;
     window.__almiftahDeferredPrompt = null;
+    syncStandaloneDocumentClass(true);
     notifyListeners();
   });
+  syncStandaloneDocumentClass(detectStandalone());
 }
 
-function detectStandalone(): boolean {
+export function detectStandalone(): boolean {
   if (typeof window === 'undefined') return false;
-  const displayModeStandalone = window.matchMedia?.('(display-mode: standalone)').matches;
+  const isStandaloneMode =
+    window.matchMedia?.('(display-mode: standalone)').matches ||
+    window.matchMedia?.('(display-mode: fullscreen)').matches ||
+    window.matchMedia?.('(display-mode: minimal-ui)').matches ||
+    window.matchMedia?.('(display-mode: window-controls-overlay)').matches;
   const iosStandalone = Boolean((window.navigator as { standalone?: boolean }).standalone);
-  return Boolean(displayModeStandalone || iosStandalone);
+  const androidAppReferrer =
+    typeof document !== 'undefined' && document.referrer.startsWith('android-app://');
+  return Boolean(isStandaloneMode || iosStandalone || androidAppReferrer);
+}
+
+function syncStandaloneDocumentClass(standalone: boolean) {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  root.classList.toggle('pwa-standalone', standalone);
+  root.dataset.standalone = standalone ? 'true' : 'false';
 }
 
 function detectPlatform() {
@@ -64,26 +79,42 @@ function detectPlatform() {
 
 export function usePWAInstall() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(
-    () => sharedDeferredPrompt || (typeof window !== 'undefined' ? window.__almiftahDeferredPrompt || null : null)
+    () =>
+      sharedDeferredPrompt ||
+      (typeof window !== 'undefined' ? window.__almiftahDeferredPrompt || null : null)
   );
   const [isInstalled, setIsInstalled] = useState<boolean>(() => detectStandalone());
   const [{ isIOS, isAndroid, isIOSSafari }] = useState(() => detectPlatform());
 
   useEffect(() => {
     const syncPrompt = () => {
+      const standalone = detectStandalone();
+      syncStandaloneDocumentClass(standalone);
       setDeferredPrompt(sharedDeferredPrompt || window.__almiftahDeferredPrompt || null);
-      setIsInstalled(detectStandalone());
+      setIsInstalled(standalone);
     };
     listeners.add(syncPrompt);
 
-    const mediaQuery = window.matchMedia?.('(display-mode: standalone)');
-    const handleDisplayMode = () => setIsInstalled(detectStandalone());
-    mediaQuery?.addEventListener?.('change', handleDisplayMode);
+    const queries = [
+      '(display-mode: standalone)',
+      '(display-mode: fullscreen)',
+      '(display-mode: minimal-ui)',
+    ]
+      .map((q) => window.matchMedia?.(q))
+      .filter((mq): mq is MediaQueryList => Boolean(mq));
+
+    const handleDisplayMode = () => {
+      const standalone = detectStandalone();
+      syncStandaloneDocumentClass(standalone);
+      setIsInstalled(standalone);
+    };
+    queries.forEach((mq) => mq.addEventListener?.('change', handleDisplayMode));
 
     const handleInstalled = () => {
       sharedDeferredPrompt = null;
       window.__almiftahDeferredPrompt = null;
       setDeferredPrompt(null);
+      syncStandaloneDocumentClass(true);
       setIsInstalled(true);
     };
     window.addEventListener('appinstalled', handleInstalled);
@@ -91,7 +122,7 @@ export function usePWAInstall() {
     syncPrompt();
     return () => {
       listeners.delete(syncPrompt);
-      mediaQuery?.removeEventListener?.('change', handleDisplayMode);
+      queries.forEach((mq) => mq.removeEventListener?.('change', handleDisplayMode));
       window.removeEventListener('appinstalled', handleInstalled);
     };
   }, []);
@@ -106,6 +137,7 @@ export function usePWAInstall() {
         sharedDeferredPrompt = null;
         window.__almiftahDeferredPrompt = null;
         setDeferredPrompt(null);
+        syncStandaloneDocumentClass(true);
         setIsInstalled(true);
       }
       return choice.outcome;
@@ -117,6 +149,7 @@ export function usePWAInstall() {
   return {
     canInstallNative: Boolean(deferredPrompt) && !isInstalled,
     isInstalled,
+    isStandalone: isInstalled,
     isIOS,
     isAndroid,
     isIOSSafari,
