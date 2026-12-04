@@ -371,7 +371,8 @@ export function PostFormModal({
       aria-modal="true"
       aria-labelledby="post-form-title"
     >
-      <div className="bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl shadow-xl max-w-2xl w-full max-h-[94vh] flex flex-col overflow-hidden">
+      <div className="bg-white border border-slate-200 rounded-t-3xl sm:rounded-xl shadow-2xl max-w-2xl w-full max-h-[94dvh] flex flex-col overflow-hidden">
+        <div className="w-10 h-1 rounded-full bg-slate-200 mx-auto mt-2.5 sm:hidden shrink-0" aria-hidden="true" />
         {/* Header */}
         <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3">
           <div>
@@ -910,11 +911,11 @@ export function PostFormModal({
           )}
 
           {/* Footer */}
-          <div className="pt-3 flex flex-col-reverse sm:flex-row sm:justify-between sm:items-center gap-2 border-t border-slate-100">
+          <div className="pt-3 pb-safe flex flex-col-reverse sm:flex-row sm:justify-between sm:items-center gap-2 border-t border-slate-100">
             <button
               type="button"
               onClick={() => setActiveTab(activeTab === 'post' ? 'story' : 'post')}
-              className="text-xs font-semibold text-slate-600 hover:text-slate-900 underline text-center sm:text-left"
+              className="text-xs font-semibold text-slate-600 hover:text-slate-900 underline text-center sm:text-left py-1"
             >
               {activeTab === 'post' ? 'Next: Configure Related Story →' : '← Back to Main Post'}
             </button>
@@ -924,14 +925,14 @@ export function PostFormModal({
                 type="button"
                 disabled={submitting}
                 onClick={onClose}
-                className="px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg h-9"
+                className="px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl sm:rounded-lg h-10 sm:h-9"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className={`inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg h-9 disabled:opacity-60 ${palette.primaryBtn}`}
+                className={`inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl sm:rounded-lg h-10 sm:h-9 disabled:opacity-60 ${palette.primaryBtn}`}
               >
                 {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />}
                 <span>

@@ -40,13 +40,13 @@ export function TopHeader({
   ).length;
 
   return (
-    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-slate-200 px-3 sm:px-5 lg:px-7 h-14 flex items-center justify-between gap-3">
-      <div className="flex items-center gap-2.5 min-w-0">
+    <header className="sticky top-0 z-30 pt-safe bg-white/95 backdrop-blur-md border-b border-slate-200 px-3 sm:px-5 lg:px-7 min-h-14 flex items-center justify-between gap-3">
+      <div className="flex items-center gap-2.5 min-w-0 h-14">
         <button
           type="button"
           onClick={onOpenMobileMenu}
           aria-label="Open navigation menu"
-          className="lg:hidden inline-flex items-center justify-center w-10 h-10 -ml-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors shrink-0"
+          className="lg:hidden inline-flex items-center justify-center w-10 h-10 -ml-1.5 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 active:scale-95 transition-all shrink-0"
         >
           <Menu className="w-5 h-5" />
         </button>
@@ -81,7 +81,7 @@ export function TopHeader({
           onClick={onOpenReminders}
           title="View today's 2-hour reminders"
           aria-label="View reminders"
-          className={`relative inline-flex items-center justify-center w-9 h-9 rounded-lg border transition-colors ${
+          className={`relative inline-flex items-center justify-center w-9 h-9 rounded-xl border active:scale-95 transition-all ${
             todayAttentionCount > 0 && settings.reminderSettings.enabled
               ? 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'
               : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
@@ -109,11 +109,10 @@ export function TopHeader({
           <button
             type="button"
             onClick={onAddNewPost}
-            className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-all h-9 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 ${palette.primaryRing} focus-visible:ring-offset-2 ${palette.primaryBtn}`}
+            className={`hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 text-sm font-semibold rounded-lg transition-all h-9 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 ${palette.primaryRing} focus-visible:ring-offset-2 ${palette.primaryBtn}`}
           >
             <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span className="hidden xs:inline">New Post</span>
-            <span className="xs:hidden">Add</span>
+            <span>New Post</span>
           </button>
         )}
       </div>

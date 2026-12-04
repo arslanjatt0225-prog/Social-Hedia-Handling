@@ -341,14 +341,14 @@ export function ContentPlannerView({
             aria-label="Filter by date"
             value={filters.dateFilter || selectedDate}
             onChange={(e) => handleDateSelectorChange(e.target.value)}
-            className="px-2.5 py-1.5 text-xs font-mono tabular-nums bg-white border border-slate-200 rounded-lg text-slate-800 h-9"
+            className="min-w-0 w-full px-2.5 py-1.5 text-xs font-mono tabular-nums bg-white border border-slate-200 rounded-lg text-slate-800 h-9"
           />
 
           <select
             aria-label="Filter by campus"
             value={filters.campusId}
             onChange={(e) => onChangeFilters({ ...filters, campusId: e.target.value })}
-            className="px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-800 h-9"
+            className="min-w-0 w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-800 h-9"
           >
             <option value="all">All Campuses</option>
             {campuses.map((c) => (
@@ -362,7 +362,7 @@ export function ContentPlannerView({
             aria-label="Filter by topic"
             value={filters.topicId}
             onChange={(e) => onChangeFilters({ ...filters, topicId: e.target.value })}
-            className="px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-800 h-9"
+            className="min-w-0 w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-800 h-9"
           >
             <option value="all">All Topics</option>
             {topics.map((t) => (
@@ -376,7 +376,7 @@ export function ContentPlannerView({
             aria-label="Filter by Post Status"
             value={filters.postStatus}
             onChange={(e) => onChangeFilters({ ...filters, postStatus: e.target.value })}
-            className="px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-800 h-9"
+            className="min-w-0 w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-800 h-9"
           >
             <option value="all">Post: All Statuses</option>
             {WORKFLOW_STATUS_ORDER.map((st) => (
@@ -390,7 +390,7 @@ export function ContentPlannerView({
             aria-label="Filter by Story Status"
             value={filters.storyStatus}
             onChange={(e) => onChangeFilters({ ...filters, storyStatus: e.target.value })}
-            className="px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-800 h-9"
+            className="min-w-0 w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-800 h-9"
           >
             <option value="all">Story: All Statuses</option>
             {WORKFLOW_STATUS_ORDER.map((st) => (
@@ -400,7 +400,7 @@ export function ContentPlannerView({
             ))}
           </select>
 
-          <div className="flex items-center gap-1.5">
+          <div className="min-w-0 flex items-center gap-1.5">
             <button
               type="button"
               onClick={() =>

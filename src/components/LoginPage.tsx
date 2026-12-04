@@ -94,15 +94,15 @@ export function LoginPage() {
   const showApprovalGate = Boolean(user && user.emailVerified && account && account.approvalStatus !== 'approved');
 
   return (
-    <div className="min-h-screen bg-[#EEF2F7] flex flex-col justify-center py-6 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-[100dvh] bg-white lg:bg-[#EEF2F7] flex flex-col lg:justify-center lg:py-6 lg:px-8">
       <motion.div
-        initial={{ opacity: 0, y: 12 }}
+        initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-        className="max-w-4xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden"
+        transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+        className="flex-1 lg:flex-none lg:max-w-4xl w-full lg:mx-auto flex flex-col lg:grid lg:grid-cols-12 bg-white lg:border lg:border-slate-200 lg:rounded-2xl lg:shadow-xl overflow-hidden"
       >
-        {/* Left Dark Navy Brand Panel */}
-        <div className="lg:col-span-5 bg-[#0B132B] text-white p-7 sm:p-8 flex flex-col justify-between gap-6 relative overflow-hidden">
+        {/* Top Mobile App Header / Left Desktop Brand Panel */}
+        <div className="lg:col-span-5 bg-[#0B132B] text-white pt-safe px-5 pt-5 pb-10 sm:px-7 lg:p-8 flex flex-col justify-between gap-4 lg:gap-6 relative overflow-hidden shrink-0">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute -top-24 -right-24 w-56 h-56 rounded-full bg-emerald-500/15 blur-3xl"
@@ -112,7 +112,7 @@ export function LoginPage() {
             className="pointer-events-none absolute -bottom-24 -left-24 w-56 h-56 rounded-full bg-sky-500/15 blur-3xl"
           />
 
-          <div className="relative space-y-5">
+          <div className="relative space-y-3 lg:space-y-5">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <AcademyLogo
@@ -120,19 +120,21 @@ export function LoginPage() {
                   logoVersion={publicBranding.logoVersion}
                   logoShape={publicBranding.logoShape}
                   academyName={publicBranding.academyName}
-                  className="w-12 h-12 ring-2 ring-white/20"
+                  className="w-11 h-11 lg:w-12 lg:h-12 ring-2 ring-white/20"
                 />
                 <div className="min-w-0">
-                  <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight truncate">
+                  <h1 className="font-display text-base sm:text-xl font-bold tracking-tight truncate">
                     {publicBranding.academyName}
                   </h1>
-                  <p className="text-xs text-slate-300 truncate">{publicBranding.tagline}</p>
+                  <p className="text-[11px] sm:text-xs text-slate-300 truncate">
+                    {publicBranding.tagline}
+                  </p>
                 </div>
               </div>
               <PWAInstallButton variant="compact" darkSurface />
             </div>
 
-            <div>
+            <div className="hidden lg:block">
               <h2 className="font-display text-xl sm:text-2xl font-bold leading-snug text-white">
                 Monthly Social Content & Story Workflow
               </h2>
@@ -142,7 +144,7 @@ export function LoginPage() {
             </div>
           </div>
 
-          <div className="relative space-y-2.5 text-xs sm:text-sm text-slate-200">
+          <div className="relative hidden lg:block space-y-2.5 text-xs sm:text-sm text-slate-200">
             <div className="flex items-center gap-2.5">
               <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shrink-0">
                 <CalendarDays className="w-3.5 h-3.5 text-white" aria-hidden="true" />
@@ -164,8 +166,9 @@ export function LoginPage() {
           </div>
         </div>
 
-        {/* Right Panel: Verification Gate / Approval Gate / Sign In & Request Form */}
-        <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-center bg-white">
+        {/* Bottom App Sheet on Mobile / Right Panel on Desktop */}
+        <div className="relative flex-1 -mt-5 lg:mt-0 rounded-t-3xl lg:rounded-none lg:col-span-7 px-5 pt-6 pb-8 pb-safe sm:p-8 flex flex-col justify-start lg:justify-center bg-white">
+          <div className="w-10 h-1 rounded-full bg-slate-200 mx-auto mb-4 lg:hidden" aria-hidden="true" />
           <div className="max-w-md w-full mx-auto space-y-4">
             {needsVerification && user ? (
               <div className="space-y-4">

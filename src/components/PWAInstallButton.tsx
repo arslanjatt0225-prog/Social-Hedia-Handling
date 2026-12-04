@@ -68,9 +68,10 @@ export function PWAInstallButton({
             role="dialog"
             aria-modal="true"
             aria-labelledby="pwa-install-guide-title"
-            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-[2px]"
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/60 backdrop-blur-[2px]"
           >
-            <div className="bg-white border border-slate-200 rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
+            <div className="bg-white border border-slate-200 rounded-t-3xl sm:rounded-2xl shadow-2xl max-w-md w-full overflow-hidden pb-safe">
+              <div className="w-10 h-1 rounded-full bg-slate-200 mx-auto mt-2.5 sm:hidden" aria-hidden="true" />
               <div className="flex items-center justify-between gap-3 px-4 py-3.5 border-b border-slate-100 bg-slate-50/70">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">

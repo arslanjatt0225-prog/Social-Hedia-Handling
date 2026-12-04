@@ -101,32 +101,34 @@ export function Sidebar({
   const roleBadgeLabel = isAdmin ? 'Admin' : canEditPosts ? 'Editor' : 'Viewer';
 
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-[#0B132B] text-slate-100 border-r border-slate-800/80 w-60 shadow-xl">
+    <div className="flex h-full flex-col bg-[#0B132B] text-slate-100 border-r border-slate-800/80 w-[272px] lg:w-60 shadow-xl">
       {/* Slim Academy Header */}
-      <div className="flex items-center justify-between gap-2.5 px-3.5 py-3.5 border-b border-slate-800/80">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <AcademyLogo
-            logoUrl={settings.logoUrl}
-            logoVersion={settings.logoVersion}
-            logoShape={settings.logoShape}
-            academyName={settings.academyName}
-            className="w-9 h-9 ring-2 ring-white/15"
-          />
-          <div className="min-w-0">
-            <p className="font-display text-sm font-bold text-white truncate">
-              {settings.academyName}
-            </p>
-            <p className="text-[11px] text-slate-400 truncate">{settings.tagline}</p>
+      <div className="pt-safe border-b border-slate-800/80">
+        <div className="flex items-center justify-between gap-2.5 px-3.5 py-3.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <AcademyLogo
+              logoUrl={settings.logoUrl}
+              logoVersion={settings.logoVersion}
+              logoShape={settings.logoShape}
+              academyName={settings.academyName}
+              className="w-9 h-9 ring-2 ring-white/15"
+            />
+            <div className="min-w-0">
+              <p className="font-display text-sm font-bold text-white truncate">
+                {settings.academyName}
+              </p>
+              <p className="text-[11px] text-slate-400 truncate">{settings.tagline}</p>
+            </div>
           </div>
+          <button
+            type="button"
+            onClick={onCloseMobile}
+            aria-label="Close navigation menu"
+            className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 active:scale-95 transition-all"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={onCloseMobile}
-          aria-label="Close navigation menu"
-          className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-        >
-          <X className="w-5 h-5" />
-        </button>
       </div>
 
       {/* Slim Primary Navigation */}
@@ -144,7 +146,7 @@ export function Sidebar({
                   onSelectSection(item.id);
                   onCloseMobile();
                 }}
-                className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-left transition-all min-h-[42px] focus:outline-none focus-visible:ring-2 ${palette.primaryRing} ${
+                className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-left transition-all min-h-[44px] active:scale-[0.98] focus:outline-none focus-visible:ring-2 ${palette.primaryRing} ${
                   isActive
                     ? palette.sidebarActiveBg
                     : 'text-slate-300 hover:bg-white/10 hover:text-white'
@@ -176,7 +178,8 @@ export function Sidebar({
       </nav>
 
       {/* Compact Footer */}
-      <div className="p-3 border-t border-slate-800/80 space-y-2.5 bg-[#080F24]">
+      <div className="border-t border-slate-800/80 bg-[#080F24] pb-safe">
+        <div className="p-3 space-y-2.5">
         <button
           type="button"
           onClick={() => {
@@ -233,6 +236,7 @@ export function Sidebar({
             </button>
           </div>
         )}
+        </div>
       </div>
     </div>
   );

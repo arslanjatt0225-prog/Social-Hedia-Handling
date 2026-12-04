@@ -73,7 +73,8 @@ export function PostDetailModal({
       aria-modal="true"
       aria-labelledby="post-detail-title"
     >
-      <div className="bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl shadow-xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+      <div className="bg-white border border-slate-200 rounded-t-3xl sm:rounded-xl shadow-2xl max-w-2xl w-full max-h-[92dvh] flex flex-col overflow-hidden">
+        <div className="w-10 h-1 rounded-full bg-slate-200 mx-auto mt-2.5 sm:hidden shrink-0" aria-hidden="true" />
         <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className={`text-[11px] font-semibold ${palette.accentText}`}>
@@ -302,7 +303,8 @@ export function PostDetailModal({
         </div>
 
         {/* Footer */}
-        <div className="px-4 sm:px-5 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <div className="bg-slate-50 border-t border-slate-200 pb-safe">
+          <div className="px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             {canDeletePosts && (
               <button
@@ -334,6 +336,7 @@ export function PostDetailModal({
                 <span>Edit / Reschedule</span>
               </button>
             )}
+          </div>
           </div>
         </div>
       </div>

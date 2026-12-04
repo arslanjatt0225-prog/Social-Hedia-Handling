@@ -8,6 +8,7 @@ import { DashboardView } from './components/DashboardView';
 import { DynamicPWAHead } from './components/DynamicPWAHead';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LoginPage } from './components/LoginPage';
+import { MobileBottomNav } from './components/MobileBottomNav';
 import { ConfirmDeleteModal } from './components/modals/ConfirmDeleteModal';
 import { PostDetailModal } from './components/modals/PostDetailModal';
 import { PostFormModal } from './components/modals/PostFormModal';
@@ -90,7 +91,7 @@ function PlannerWorkspace() {
     return (
       <>
         <DynamicPWAHead />
-        <div className="min-h-screen bg-[#EEF2F7] flex flex-col items-center justify-center gap-4 p-6">
+        <div className="min-h-[100dvh] bg-[#EEF2F7] flex flex-col items-center justify-center gap-4 p-6">
           <AcademyLogo
             logoUrl={publicBranding.logoUrl}
             logoVersion={publicBranding.logoVersion}
@@ -179,7 +180,7 @@ function PlannerWorkspace() {
       : 'bg-[#EEF2F7]';
 
   return (
-    <div className={`min-h-screen flex ${canvasBackground} text-slate-900`}>
+    <div className={`min-h-[100dvh] flex overflow-x-hidden ${canvasBackground} text-slate-900`}>
       <Sidebar
         activeSection={activeSection}
         onSelectSection={setActiveSection}
@@ -196,7 +197,7 @@ function PlannerWorkspace() {
           onOpenReminders={() => setActiveSection('reminders')}
         />
 
-        <main className="flex-1 px-3 sm:px-5 lg:px-7 py-4 sm:py-5 max-w-[1400px] w-full mx-auto">
+        <main className="flex-1 px-3 sm:px-5 lg:px-7 pt-3.5 sm:py-5 pb-24 lg:pb-6 max-w-[1400px] w-full mx-auto">
           {loadingData ? (
             <DashboardSkeleton />
           ) : (
@@ -303,6 +304,11 @@ function PlannerWorkspace() {
         onCancel={() => setDeletingPost(null)}
       />
 
+      <MobileBottomNav
+        activeSection={activeSection}
+        onSelectSection={setActiveSection}
+        onAddNewPost={() => handleOpenNewPostModal(selectedDate)}
+      />
       <DynamicPWAHead />
       <ToastBanner />
       <OfflineIndicator />
